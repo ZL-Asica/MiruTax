@@ -18,10 +18,8 @@
     "lint:fix": "eslint . --fix",
     "deploy": "pnpm run build && wrangler deploy",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
-    "db:pull": "drizzle-kit pull",
-    "db:studio": "drizzle-kit studio",
+    "db:migrate": "wrangler d1 migrations apply mirutax --local",
+    "db:migrate:remote": "wrangler d1 migrations apply mirutax --remote",
     "prepare": "husky"
   },
   "dependencies": {
