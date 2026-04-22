@@ -18,7 +18,7 @@ import {
 import { deleteResidencyPeriodFn } from '@/features/residency/server/delete-residency-period.functions'
 import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatShortDate } from '@/shared/lib/formatters'
-import { usStateOptions } from '@/shared/lib/us-state-options'
+import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { DatePicker } from '@/shared/ui/date-picker'
@@ -298,7 +298,7 @@ export function ResidencyTimelineCard({
                             <FieldLabel>State code</FieldLabel>
                             <OptionCombobox
                               onChange={field.handleChange}
-                              options={usStateOptions}
+                              options={usStateComboboxOptions}
                               placeholder="Search a state"
                               value={field.state.value}
                             />

@@ -29,6 +29,13 @@
       "when": 1776876159173,
       "tag": "0003_income_entry_enhancements",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1776883200000,
+      "tag": "0004_profile_residency_tests",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import {
 interface OptionComboboxOption {
   label: string
   value: string
+  searchTerms?: string[]
 }
 
 interface OptionComboboxProps {
@@ -32,7 +33,22 @@ export function OptionCombobox({
   return (
     <Combobox
       autoHighlight
+      filter={(option, query) => {
+        const normalizedQuery = query.trim().toLowerCase()
+
+        if (normalizedQuery.length === 0) {
+          return true
+        }
+
+        return [
+          option.label,
+          option.value,
+          ...(option.searchTerms ?? []),
+        ].some(term => term.toLowerCase().includes(normalizedQuery))
+      }}
       items={options}
+      itemToStringLabel={option => option?.label ?? ''}
+      itemToStringValue={option => option?.value ?? ''}
       onValueChange={(option) => {
         onChange(option?.value ?? "")
       }}

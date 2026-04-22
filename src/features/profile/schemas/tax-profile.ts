@@ -1,27 +1,37 @@
 import { z } from 'zod'
 
 import {
+  citizenshipStatusValues,
   federalTaxResidenceValues,
   filingStatusValues,
   visaCategoryValues,
 } from '@/shared/db/schema'
+import { normalizeStateInput } from '@/shared/lib/us-state-options'
+import { deriveFederalTaxResidence } from '../lib/federal-tax-residence'
 
 export const stateCodeFieldSchema = z
   .string()
   .trim()
-  .transform(value => value.toUpperCase())
-  .refine(value => /^[A-Z]{2}$/.test(value), {
-    message: 'Use a two-letter state or territory code.',
+  .transform(value => normalizeStateInput(value))
+  .refine((value): value is string => value !== undefined, {
+    message: 'Use a U.S. state or territory abbreviation or full name.',
   })
 
 const optionalStateSchema = z
   .string()
   .trim()
   .transform(value => (value === '' ? undefined : value))
-  .pipe(stateCodeFieldSchema.optional())
+  .transform(value => (value === undefined ? undefined : normalizeStateInput(value)))
+  .refine(value => value === undefined || typeof value === 'string', {
+    message: 'Use a U.S. state or territory abbreviation or full name.',
+  })
 
 export const filingStatusFieldSchema = z
   .union([z.enum(filingStatusValues), z.literal('')])
+  .transform(value => (value === '' ? undefined : value))
+
+export const citizenshipStatusFieldSchema = z
+  .union([z.enum(citizenshipStatusValues), z.literal('')])
   .transform(value => (value === '' ? undefined : value))
 
 export const federalTaxResidenceFieldSchema = z
@@ -32,12 +42,28 @@ export const visaCategoryFieldSchema = z
   .union([z.enum(visaCategoryValues), z.literal('')])
   .transform(value => (value === '' ? undefined : value))
 
+const substantialPresenceDaysFieldSchema = z
+  .string()
+  .trim()
+  .refine(value => /^\d+$/.test(value), {
+    message: 'Enter a whole number of countable U.S. presence days.',
+  })
+  .transform(value => Number.parseInt(value, 10))
+  .refine(value => value >= 0 && value <= 366, {
+    message: 'Use a value between 0 and 366 days.',
+  })
+
 export const stateInputFieldSchema = optionalStateSchema
 
 export const taxProfileSchema = z.object({
   filingStatus: filingStatusFieldSchema,
-  federalTaxResidence: federalTaxResidenceFieldSchema,
+  citizenshipStatus: citizenshipStatusFieldSchema,
+  hasGreenCard: z.boolean(),
   visaCategory: visaCategoryFieldSchema,
+  isStudent: z.boolean(),
+  substantialPresenceDaysCurrentYear: substantialPresenceDaysFieldSchema,
+  substantialPresenceDaysPriorYear: substantialPresenceDaysFieldSchema,
+  substantialPresenceDaysSecondPriorYear: substantialPresenceDaysFieldSchema,
   homeState: stateInputFieldSchema,
   workState: stateInputFieldSchema,
 }).superRefine((value, ctx) => {
@@ -49,12 +75,25 @@ export const taxProfileSchema = z.object({
     })
   }
 
-  if (value.federalTaxResidence === undefined) {
+  if (value.citizenshipStatus === undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Choose a federal tax residency assumption.',
-      path: ['federalTaxResidence'],
+      message: 'Choose a citizenship or territory status.',
+      path: ['citizenshipStatus'],
     })
+  }
+}).transform((value) => {
+  const federalTaxResidence = deriveFederalTaxResidence({
+    citizenshipStatus: value.citizenshipStatus,
+    hasGreenCard: value.hasGreenCard,
+    daysCurrentYear: value.substantialPresenceDaysCurrentYear,
+    daysPriorYear: value.substantialPresenceDaysPriorYear,
+    daysSecondPriorYear: value.substantialPresenceDaysSecondPriorYear,
+  })
+
+  return {
+    ...value,
+    federalTaxResidence,
   }
 })
 
@@ -74,6 +113,12 @@ export const filingStatusOptions = [
 export const federalTaxResidenceOptions = [
   { label: 'Nonresident alien (NRA)', value: 'nra' },
   { label: 'Resident alien (RA)', value: 'ra' },
+  { label: 'U.S. citizen', value: 'us-citizen' },
+  { label: 'Puerto Rico resident', value: 'pr-resident' },
+] as const
+
+export const citizenshipStatusOptions = [
+  { label: 'Non-U.S. person', value: 'alien' },
   { label: 'U.S. citizen', value: 'us-citizen' },
   { label: 'Puerto Rico resident', value: 'pr-resident' },
 ] as const

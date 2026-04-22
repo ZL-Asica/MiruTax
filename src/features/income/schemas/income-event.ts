@@ -149,8 +149,23 @@ export type CreateIncomeEventInput = z.infer<typeof createIncomeEventInputSchema
 export type ParsedIncomeEventFormValues = z.infer<typeof incomeEntryFormSchema>
 
 export function getDefaultFicaExemption(profile: TaxProfileRecord | null | undefined) {
-  return profile?.federalTaxResidence === 'nra'
+  return profile?.isStudent === true
+    && profile?.federalTaxResidence === 'nra'
     && (profile?.visaCategory === 'f1' || profile?.visaCategory === 'j1')
+}
+
+export function getIncomeEventNetAmountCents(input: {
+  amountCents: number
+  federalWithholdingCents?: number
+  stateWithholdingCents?: number
+  socialSecurityTaxCents?: number
+  medicareTaxCents?: number
+}) {
+  return input.amountCents
+    - (input.federalWithholdingCents ?? 0)
+    - (input.stateWithholdingCents ?? 0)
+    - (input.socialSecurityTaxCents ?? 0)
+    - (input.medicareTaxCents ?? 0)
 }
 
 function getEstimatedFederalWithholdingRate(

@@ -5,17 +5,26 @@ import {
   deriveCapitalGainsCategory,
   getDefaultFicaExemption,
   getEmploymentTaxDefaults,
+  getIncomeEventNetAmountCents,
 } from './income-event'
 
 describe('income event helpers', () => {
-  it('defaults FICA exemption only for NRA students and exchange visitors', () => {
+  it('defaults FICA exemption only for NRA students on F-1 or J-1 context', () => {
     expect(getDefaultFicaExemption({
       federalTaxResidence: 'nra',
+      isStudent: true,
       visaCategory: 'f1',
     })).toBe(true)
 
     expect(getDefaultFicaExemption({
+      federalTaxResidence: 'nra',
+      isStudent: false,
+      visaCategory: 'f1',
+    })).toBe(false)
+
+    expect(getDefaultFicaExemption({
       federalTaxResidence: 'ra',
+      isStudent: true,
       visaCategory: 'f1',
     })).toBe(false)
   })
@@ -186,5 +195,15 @@ describe('income event helpers', () => {
     expect(dividends.category).toBe('dividends')
     expect(dividends.qualifiedDividendAmountCents).toBe(30000)
     expect(gain.category).toBe('long-term-capital-gains')
+  })
+
+  it('reports the current net amount after withholding and FICA', () => {
+    expect(getIncomeEventNetAmountCents({
+      amountCents: 2_000_00,
+      federalWithholdingCents: 340_00,
+      stateWithholdingCents: 95_00,
+      socialSecurityTaxCents: 124_00,
+      medicareTaxCents: 29_00,
+    })).toBe(1_412_00)
   })
 })

@@ -17,21 +17,24 @@ import {
   deriveCapitalGainsCategory,
   getEmploymentTaxDefaults,
   getIncomeEntryLabel,
+  getIncomeEventNetAmountCents,
   incomeEntryTypeOptions,
 } from '@/features/income/schemas/income-event'
 import { deleteIncomeEventFn } from '@/features/income/server/delete-income-event.functions'
 import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
-import { usStateOptions } from '@/shared/lib/us-state-options'
+import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
   Field,
+  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
+  FieldTitle,
 } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { OptionCombobox } from '@/shared/ui/option-combobox'
@@ -42,6 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select'
+import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 
 interface IncomeLedgerCardProps {
@@ -192,7 +196,7 @@ export function IncomeLedgerCard({
                   <tr>
                     <th className="w-28 px-4 py-3 font-medium">Date</th>
                     <th className="w-44 px-4 py-3 font-medium">Entry</th>
-                    <th className="w-32 px-4 py-3 font-medium">Gross</th>
+                    <th className="w-32 px-4 py-3 font-medium">Current</th>
                     <th className="w-44 px-4 py-3 font-medium">Taxes</th>
                     <th className="w-24 px-4 py-3 font-medium">State</th>
                     <th className="px-4 py-3 font-medium">Description</th>
@@ -220,10 +224,15 @@ export function IncomeLedgerCard({
                           : null}
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
-                        {formatCurrencyFromCents(event.amountCents)}
+                        {formatCurrencyFromCents(getIncomeEventNetAmountCents(event))}
+                        <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                          Gross
+                          {' '}
+                          {formatCurrencyFromCents(event.amountCents)}
+                        </div>
                         {event.qualifiedDividendAmountCents !== undefined && event.qualifiedDividendAmountCents > 0
                           ? (
-                              <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                              <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
                                 Qualified
                                 {' '}
                                 {formatCurrencyFromCents(event.qualifiedDividendAmountCents)}
@@ -354,8 +363,8 @@ export function IncomeLedgerCard({
                       <FieldLabel>Source state</FieldLabel>
                       <OptionCombobox
                         onChange={field.handleChange}
-                        options={usStateOptions}
-                        placeholder="Search a state"
+                        options={usStateComboboxOptions}
+                        placeholder="Search state name or code"
                         value={field.state.value}
                       />
                     </Field>
@@ -423,46 +432,53 @@ export function IncomeLedgerCard({
                               <div className="grid gap-4 md:grid-cols-2">
                                 <form.Field name="isFicaExempt">
                                   {field => (
-                                    <Field>
-                                      <FieldLabel>FICA exemption</FieldLabel>
-                                      <Button
-                                        onClick={() => field.handleChange(!field.state.value)}
-                                        type="button"
-                                        variant={field.state.value ? 'secondary' : 'outline'}
-                                      >
-                                        {field.state.value ? 'Exempt from SS/Medicare' : 'Social Security and Medicare apply'}
-                                      </Button>
-                                      <FieldDescription>
-                                        Defaults to exempt for NRA with F-1 or J-1 context, but can be overridden.
-                                      </FieldDescription>
+                                    <Field orientation="responsive">
+                                      <FieldTitle>FICA exemption</FieldTitle>
+                                      <FieldContent>
+                                        <div className="flex items-center gap-3">
+                                          <Switch
+                                            checked={field.state.value}
+                                            onCheckedChange={field.handleChange}
+                                          />
+                                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            {field.state.value ? 'Exempt from Social Security and Medicare' : 'Social Security and Medicare apply'}
+                                          </span>
+                                        </div>
+                                        <FieldDescription>
+                                          Defaults to exempt only for nonresident students on F-1 or J-1 context, but can be overridden.
+                                        </FieldDescription>
+                                      </FieldContent>
                                     </Field>
                                   )}
                                 </form.Field>
 
                                 <form.Field name="overrideCalculatedTaxes">
                                   {field => (
-                                    <Field>
-                                      <FieldLabel>Tax override</FieldLabel>
-                                      <Button
-                                        onClick={() => {
-                                          const nextValue = !field.state.value
-                                          field.handleChange(nextValue)
+                                    <Field orientation="responsive">
+                                      <FieldTitle>Tax override</FieldTitle>
+                                      <FieldContent>
+                                        <div className="flex items-center gap-3">
+                                          <Switch
+                                            checked={field.state.value}
+                                            onCheckedChange={(nextValue) => {
+                                              field.handleChange(nextValue)
 
-                                          if (nextValue) {
-                                            form.setFieldValue('federalWithholding', formatMoneyInputFromCents(employmentDefaults.federalWithholdingCents))
-                                            form.setFieldValue('stateWithholding', formatMoneyInputFromCents(employmentDefaults.stateWithholdingCents))
-                                            form.setFieldValue('socialSecurityTax', formatMoneyInputFromCents(employmentDefaults.socialSecurityTaxCents))
-                                            form.setFieldValue('medicareTax', formatMoneyInputFromCents(employmentDefaults.medicareTaxCents))
-                                          }
-                                        }}
-                                        type="button"
-                                        variant={field.state.value ? 'secondary' : 'outline'}
-                                      >
-                                        {field.state.value ? 'Manual taxes enabled' : 'Use calculated taxes'}
-                                      </Button>
-                                      <FieldDescription>
-                                        Switch on only when the paystub differs from the default estimate.
-                                      </FieldDescription>
+                                              if (nextValue) {
+                                                form.setFieldValue('federalWithholding', formatMoneyInputFromCents(employmentDefaults.federalWithholdingCents))
+                                                form.setFieldValue('stateWithholding', formatMoneyInputFromCents(employmentDefaults.stateWithholdingCents))
+                                                form.setFieldValue('socialSecurityTax', formatMoneyInputFromCents(employmentDefaults.socialSecurityTaxCents))
+                                                form.setFieldValue('medicareTax', formatMoneyInputFromCents(employmentDefaults.medicareTaxCents))
+                                              }
+                                            }}
+                                          />
+                                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            {field.state.value ? 'Manual payroll values enabled' : 'Use calculated payroll values'}
+                                          </span>
+                                        </div>
+                                        <FieldDescription>
+                                          Turn this on only when the paystub differs from the default estimate.
+                                        </FieldDescription>
+                                      </FieldContent>
                                     </Field>
                                   )}
                                 </form.Field>

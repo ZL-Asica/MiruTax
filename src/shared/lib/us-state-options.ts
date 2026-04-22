@@ -1,6 +1,7 @@
 export interface StateOption {
   value: string
   label: string
+  searchTerms?: string[]
 }
 
 export const usStateOptions: StateOption[] = [
@@ -57,6 +58,35 @@ export const usStateOptions: StateOption[] = [
   { value: 'WY', label: 'Wyoming' },
   { value: 'PR', label: 'Puerto Rico' },
 ] as const
+
+const stateCodeSet = new Set(usStateOptions.map(option => option.value))
+const stateCodeByName = new Map(
+  usStateOptions.map(option => [
+    option.label.trim().toUpperCase(),
+    option.value,
+  ]),
+)
+
+export const usStateComboboxOptions: StateOption[] = usStateOptions.map(option => ({
+  ...option,
+  searchTerms: [option.value, option.label],
+}))
+
+export function normalizeStateInput(value: string | null | undefined) {
+  const trimmedValue = value?.trim()
+
+  if (trimmedValue === undefined || trimmedValue.length === 0) {
+    return undefined
+  }
+
+  const uppercaseValue = trimmedValue.toUpperCase()
+
+  if (stateCodeSet.has(uppercaseValue)) {
+    return uppercaseValue
+  }
+
+  return stateCodeByName.get(trimmedValue.toUpperCase())
+}
 
 export function getStateLabel(stateCode: string | null | undefined) {
   return usStateOptions.find(option => option.value === stateCode)?.label

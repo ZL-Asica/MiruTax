@@ -18,7 +18,7 @@ import {
 import { deleteTaxPaymentFn } from '@/features/tax-payments/server/delete-tax-payment.functions'
 import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
-import { usStateOptions } from '@/shared/lib/us-state-options'
+import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { DatePicker } from '@/shared/ui/date-picker'
@@ -302,7 +302,7 @@ export function TaxPaymentsCard({
                             <FieldLabel>State</FieldLabel>
                             <OptionCombobox
                               onChange={field.handleChange}
-                              options={usStateOptions}
+                              options={usStateComboboxOptions}
                               placeholder="Search a state"
                               value={field.state.value}
                             />

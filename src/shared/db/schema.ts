@@ -108,6 +108,12 @@ export const filingStatusValues = [
   'qualifying-surviving-spouse',
 ] as const
 
+export const citizenshipStatusValues = [
+  'alien',
+  'us-citizen',
+  'pr-resident',
+] as const
+
 export const federalTaxResidenceValues = [
   'nra',
   'ra',
@@ -128,10 +134,18 @@ export const taxYearProfile = sqliteTable('tax_year_profile', {
     .primaryKey()
     .references(() => taxYear.id, { onDelete: 'cascade' }),
   filingStatus: text('filing_status', { enum: filingStatusValues }),
+  citizenshipStatus: text('citizenship_status', {
+    enum: citizenshipStatusValues,
+  }),
   federalTaxResidence: text('federal_tax_residence', {
     enum: federalTaxResidenceValues,
   }),
+  hasGreenCard: integer('has_green_card', { mode: 'boolean' }),
   visaCategory: text('visa_category', { enum: visaCategoryValues }),
+  isStudent: integer('is_student', { mode: 'boolean' }),
+  substantialPresenceDaysCurrentYear: integer('substantial_presence_days_current_year'),
+  substantialPresenceDaysPriorYear: integer('substantial_presence_days_prior_year'),
+  substantialPresenceDaysSecondPriorYear: integer('substantial_presence_days_second_prior_year'),
   homeState: text('home_state'),
   workState: text('work_state'),
   createdAt,
