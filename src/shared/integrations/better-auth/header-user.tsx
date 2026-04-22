@@ -1,4 +1,4 @@
-import { authClient } from '#/shared/lib/auth-client'
+import { authClient } from '@/shared/lib/auth-client'
 
 export default function BetterAuthHeader() {
   const { data: session, isPending } = authClient.useSession()
