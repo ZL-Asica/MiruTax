@@ -1,4 +1,8 @@
-import type { ProjectionSummary, StateProjectionSummary } from '../types'
+import type {
+  JurisdictionProjectionBreakdown,
+  ProjectionSummary,
+  StateProjectionSummary,
+} from '../types'
 import type { TaxAdjustmentRecord } from '@/features/credits/types'
 import type { IncomeEventRecord } from '@/features/income/types'
 import type { FilingStatus, TaxProfileRecord } from '@/features/profile/types'
@@ -15,10 +19,19 @@ import {
   getStateCodes,
   resolveStateCodeForEvent,
 } from '@/features/residency/lib/state-context'
+import { formatCurrencyFromCents } from '@/shared/lib/formatters'
 import { getStateLabel } from '@/shared/lib/us-state-options'
 
 function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0)
+}
+
+function formatBasisPointsPercent(basisPoints: number) {
+  return `${(basisPoints / 100).toFixed(2)}%`
+}
+
+function formatRatePercent(rate: number) {
+  return `${(rate * 100).toFixed(0)}%`
 }
 
 function getPreferentialFederalRate(
@@ -83,6 +96,39 @@ function getStateTargetCodes(
 
       return stateCode === undefined ? [] : [stateCode]
     }
+  }
+}
+
+function getFederalBreakdownMethodLabel({
+  filingStatus,
+  resolvedYear,
+  preferentialRate,
+}: {
+  filingStatus: FilingStatus
+  resolvedYear: number
+  preferentialRate: number
+}) {
+  return `${resolvedYear} IRS brackets for ${filingStatus.replaceAll('-', ' ')} with a simplified ${formatRatePercent(preferentialRate)} preferential rate`
+}
+
+function getStateBreakdownMethodLabel(
+  profile: ReturnType<typeof getLatestStateTaxProfilesByState>[number] | undefined,
+) {
+  if (profile === undefined) {
+    return 'No saved state tax setup yet'
+  }
+
+  switch (profile.stateTaxTreatment) {
+    case 'no-income-tax':
+      return 'No state income tax'
+    case 'flat':
+      return `Flat ${formatBasisPointsPercent(profile.stateFlatRateBasisPoints ?? 0)} rate`
+    case 'custom':
+      return `Custom flat ${formatBasisPointsPercent(profile.stateFlatRateBasisPoints ?? 0)} rate`
+    case 'capital-gains-only':
+      return `Capital gains only at ${formatBasisPointsPercent(profile.stateCapitalGainsRateBasisPoints ?? 0)}`
+    case 'graduated':
+      return 'Graduated state estimate using the current 4.75% fallback'
   }
 }
 
@@ -203,24 +249,43 @@ function getStateProjectionSummaries({
   return allStateCodes.map((stateCode): StateProjectionSummary => {
     const profile = profilesByState.get(stateCode)
     const accumulator = stateAccumulators.get(stateCode) ?? createStateAccumulator()
-    const taxableIncomeCents = Math.max(
+    const taxableBaseBeforeStandardDeductionCents = Math.max(
       accumulator.grossIncomeCents
       - accumulator.taxExemptInterestCents
       - accumulator.deductionsAndAdjustmentsCents,
       0,
     )
+    const standardDeductionCents = profile?.stateStandardDeductionCents ?? 0
+    const taxableIncomeCents = Math.max(
+      taxableBaseBeforeStandardDeductionCents - standardDeductionCents,
+      0,
+    )
     const preferentialIncomeCents = Math.min(
       accumulator.preferentialIncomeCents,
-      taxableIncomeCents,
+      taxableBaseBeforeStandardDeductionCents,
+    )
+    const ordinaryIncomeCents = Math.max(
+      taxableIncomeCents - Math.min(preferentialIncomeCents, taxableIncomeCents),
+      0,
     )
     const grossLiabilityCents = profile === undefined
       ? 0
       : estimateStateTaxLiabilityForProfile({
           profile,
-          taxableIncomeCents,
+          taxableIncomeCents: taxableBaseBeforeStandardDeductionCents,
           preferentialIncomeCents,
         })
     const liabilityCents = Math.max(grossLiabilityCents - accumulator.creditsCents, 0)
+    const calculationNotes = profile === undefined
+      ? ['Add a state setup row on the residency timeline before relying on this estimate.']
+      : [
+          (profile.stateStandardDeductionCents ?? 0) > 0
+            ? `State standard deduction of ${formatCurrencyFromCents(profile.stateStandardDeductionCents ?? 0)} is applied before liability is estimated.`
+            : 'No state standard deduction is applied in this estimate.',
+          profile.stateTaxTreatment === 'capital-gains-only'
+            ? 'Only the preferential portion is taxed under the current state setup.'
+            : 'General taxable income is used for the current state setup.',
+        ]
 
     return {
       stateCode,
@@ -230,6 +295,22 @@ function getStateProjectionSummaries({
       deductionsAndAdjustmentsCents: accumulator.deductionsAndAdjustmentsCents,
       creditsCents: accumulator.creditsCents,
       refundOrDueCents: accumulator.paymentsCents - liabilityCents,
+      breakdown: {
+        methodLabel: getStateBreakdownMethodLabel(profile),
+        grossIncomeCents: accumulator.grossIncomeCents,
+        taxExemptIncomeCents: accumulator.taxExemptInterestCents,
+        deductionsAndAdjustmentsCents: accumulator.deductionsAndAdjustmentsCents,
+        taxableBaseBeforeStandardDeductionCents,
+        standardDeductionCents,
+        taxableIncomeCents,
+        preferentialIncomeCents,
+        ordinaryIncomeCents,
+        grossLiabilityCents,
+        creditsCents: accumulator.creditsCents,
+        paymentsCents: accumulator.paymentsCents,
+        refundOrDueCents: accumulator.paymentsCents - liabilityCents,
+        calculationNotes,
+      },
     }
   })
 }
@@ -252,6 +333,7 @@ export function buildProjectionSummary({
   const filingStatus: FilingStatus = profile?.filingStatus ?? 'single'
   const federalTaxYear = resolveFederalTaxYearConfiguration(taxYearNumber)
   const standardDeductionCents = federalTaxYear.configuration.standardDeductionCents[filingStatus]
+  const preferentialRate = getPreferentialFederalRate(profile)
 
   const grossIncomeCents = sum(incomeEvents.map(event => event.amountCents))
   const taxExemptInterestCents = getTaxExemptInterestCents(incomeEvents)
@@ -293,6 +375,12 @@ export function buildProjectionSummary({
     - standardDeductionCents,
     0,
   )
+  const federalTaxableBaseBeforeStandardDeductionCents = Math.max(
+    grossIncomeCents
+    - taxExemptInterestCents
+    - federalDeductionsAndAdjustmentsCents,
+    0,
+  )
   const preferentialIncomeCents = Math.min(
     qualifiedDividendCents + longTermCapitalGainCents,
     federalTaxableIncomeCents,
@@ -308,7 +396,7 @@ export function buildProjectionSummary({
       taxableOrdinaryIncomeCents: ordinaryIncomeCents,
       year: federalTaxYear.resolvedYear,
     })
-    + Math.round(preferentialIncomeCents * getPreferentialFederalRate(profile)),
+    + Math.round(preferentialIncomeCents * preferentialRate),
     0,
   )
 
@@ -324,6 +412,32 @@ export function buildProjectionSummary({
     federalGrossLiabilityCents - federalCreditsCents,
     0,
   )
+  const federalBreakdown: JurisdictionProjectionBreakdown = {
+    methodLabel: getFederalBreakdownMethodLabel({
+      filingStatus,
+      resolvedYear: federalTaxYear.resolvedYear,
+      preferentialRate,
+    }),
+    grossIncomeCents,
+    taxExemptIncomeCents: taxExemptInterestCents,
+    deductionsAndAdjustmentsCents: federalDeductionsAndAdjustmentsCents,
+    taxableBaseBeforeStandardDeductionCents: federalTaxableBaseBeforeStandardDeductionCents,
+    standardDeductionCents,
+    taxableIncomeCents: federalTaxableIncomeCents,
+    preferentialIncomeCents,
+    ordinaryIncomeCents,
+    grossLiabilityCents: federalGrossLiabilityCents,
+    creditsCents: federalCreditsCents,
+    paymentsCents: federalPaymentsCents,
+    refundOrDueCents: federalPaymentsCents - federalLiabilityCents,
+    calculationNotes: [
+      `Federal ordinary income uses the ${federalTaxYear.resolvedYear} brackets for ${filingStatus.replaceAll('-', ' ')}.`,
+      `Qualified dividends and long-term capital gains use a simplified ${formatRatePercent(preferentialRate)} rate.`,
+      federalTaxYear.usedFallback
+        ? `The selected tax year falls back to ${federalTaxYear.resolvedYear} federal tables until exact IRS values are added.`
+        : 'The selected tax year uses the hard-coded federal table for this workspace version.',
+    ],
+  }
 
   const stateSummaries = getStateProjectionSummaries({
     incomeEvents,
@@ -387,6 +501,7 @@ export function buildProjectionSummary({
       creditsCents: federalCreditsCents,
       refundOrDueCents: federalPaymentsCents - federalLiabilityCents,
     },
+    federalBreakdown,
     stateSummaries,
     unsupportedItems: [...unsupportedCategories],
     assumptions,

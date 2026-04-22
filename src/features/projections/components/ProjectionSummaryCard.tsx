@@ -1,19 +1,155 @@
-import type { ProjectionSummary } from '../types'
+import type {
+  JurisdictionProjectionBreakdown,
+  ProjectionSummary,
+} from '../types'
 
-import { AlertTriangle, Calculator, CircleAlert } from 'lucide-react'
+import {
+  AlertTriangle,
+  Calculator,
+  CircleAlert,
+  FileText,
+} from 'lucide-react'
+
+import { useMemo, useState } from 'react'
 
 import { formatCurrencyFromCents } from '@/shared/lib/formatters'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
+import { Button } from '@/shared/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog'
 
 interface ProjectionSummaryCardProps {
   projection: ProjectionSummary
   timelineWarnings: string[]
 }
 
+interface BreakdownDialogState {
+  jurisdiction: 'federal' | 'state'
+  stateCode?: string
+}
+
+function getResultLabel(value: number) {
+  return value >= 0 ? 'Estimated refund' : 'Amount due'
+}
+
+function getBreakdownRows(breakdown: JurisdictionProjectionBreakdown) {
+  return [
+    { label: 'Gross income', valueCents: breakdown.grossIncomeCents },
+    { label: 'Tax-exempt income excluded', valueCents: -breakdown.taxExemptIncomeCents },
+    { label: 'Deductions and adjustments', valueCents: -breakdown.deductionsAndAdjustmentsCents },
+    { label: 'Tax base before standard deduction', valueCents: breakdown.taxableBaseBeforeStandardDeductionCents },
+    { label: 'Standard deduction', valueCents: -breakdown.standardDeductionCents },
+    { label: 'Taxable income', valueCents: breakdown.taxableIncomeCents },
+    { label: 'Preferential income', valueCents: breakdown.preferentialIncomeCents },
+    { label: 'Ordinary income', valueCents: breakdown.ordinaryIncomeCents },
+    { label: 'Gross liability before credits', valueCents: breakdown.grossLiabilityCents },
+    { label: 'Credits and overrides', valueCents: -breakdown.creditsCents },
+    { label: 'Payments already tracked', valueCents: breakdown.paymentsCents },
+    { label: getResultLabel(breakdown.refundOrDueCents), valueCents: breakdown.refundOrDueCents },
+  ] as const
+}
+
+function BreakdownDialog({
+  breakdown,
+  description,
+  open,
+  title,
+  onOpenChange,
+}: {
+  breakdown: JurisdictionProjectionBreakdown | null
+  description: string
+  open: boolean
+  title: string
+  onOpenChange: (open: boolean) => void
+}) {
+  if (breakdown === null) {
+    return null
+  }
+
+  const rows = getBreakdownRows(breakdown)
+
+  return (
+    <Dialog onOpenChange={onOpenChange} open={open}>
+      <DialogContent className="w-[min(52rem,calc(100vw-2rem))]">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60 md:col-span-2">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              Calculation method
+            </p>
+            <p className="mt-2 text-sm leading-6 text-slate-800 dark:text-slate-200">
+              {breakdown.methodLabel}
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60">
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              {getResultLabel(breakdown.refundOrDueCents)}
+            </p>
+            <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-slate-50">
+              {formatCurrencyFromCents(breakdown.refundOrDueCents)}
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+          <table className="min-w-full table-fixed text-sm">
+            <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
+              <tr>
+                <th className="px-4 py-3 font-medium">Line item</th>
+                <th className="w-40 px-4 py-3 text-right font-medium">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(row => (
+                <tr className="border-t border-slate-200 dark:border-slate-800" key={row.label}>
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                    {row.label}
+                  </td>
+                  <td className="px-4 py-3 text-right font-medium text-slate-950 dark:text-slate-50">
+                    {formatCurrencyFromCents(row.valueCents)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-900/50">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            Calculation notes
+          </p>
+          <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+            {breakdown.calculationNotes.map(item => (
+              <li className="break-words" key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function ProjectionSummaryCard({
   projection,
   timelineWarnings,
 }: ProjectionSummaryCardProps) {
+  const [dialogState, setDialogState] = useState<BreakdownDialogState | null>(null)
+  const selectedStateBreakdown = useMemo(
+    () => dialogState?.jurisdiction === 'state'
+      ? projection.stateSummaries.find(summary => summary.stateCode === dialogState.stateCode) ?? null
+      : null,
+    [dialogState, projection.stateSummaries],
+  )
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -50,6 +186,16 @@ export function ProjectionSummaryCard({
             {' '}
             {formatCurrencyFromCents(projection.federalSummary.paymentsCents)}
           </p>
+          <Button
+            className="mt-4"
+            onClick={() => setDialogState({ jurisdiction: 'federal' })}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <FileText />
+            View federal details
+          </Button>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60">
@@ -73,6 +219,9 @@ export function ProjectionSummaryCard({
             {' '}
             {formatCurrencyFromCents(projection.statePaymentsCents)}
           </p>
+          <p className="mt-4 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Open a state row below to inspect that state&apos;s calculation details.
+          </p>
         </div>
       </div>
 
@@ -86,7 +235,8 @@ export function ProjectionSummaryCard({
                       <th className="w-40 px-4 py-3 font-medium">State</th>
                       <th className="w-32 px-4 py-3 font-medium">Liability</th>
                       <th className="w-32 px-4 py-3 font-medium">Payments</th>
-                      <th className="px-4 py-3 font-medium">Result</th>
+                      <th className="w-32 px-4 py-3 font-medium">Result</th>
+                      <th className="w-28 px-4 py-3 text-right font-medium">Details</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -108,6 +258,19 @@ export function ProjectionSummaryCard({
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
                           {formatCurrencyFromCents(summary.refundOrDueCents)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <Button
+                            onClick={() => setDialogState({
+                              jurisdiction: 'state',
+                              stateCode: summary.stateCode,
+                            })}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            Details
+                          </Button>
                         </td>
                       </tr>
                     ))}
@@ -171,6 +334,26 @@ export function ProjectionSummaryCard({
           </AlertDescription>
         </Alert>
       </div>
+
+      <BreakdownDialog
+        breakdown={dialogState?.jurisdiction === 'federal' ? projection.federalBreakdown : null}
+        description="Federal estimate details show the current taxable base, deductions, credits, payments, and the simplified preferential-income treatment used by the workspace."
+        onOpenChange={open => !open && setDialogState(null)}
+        open={dialogState?.jurisdiction === 'federal'}
+        title="Federal estimate details"
+      />
+
+      <BreakdownDialog
+        breakdown={selectedStateBreakdown?.breakdown ?? null}
+        description={selectedStateBreakdown === null
+          ? ''
+          : `${selectedStateBreakdown.stateLabel} uses the current residency-timeline setup and sourced income assigned to that state.`}
+        onOpenChange={open => !open && setDialogState(null)}
+        open={dialogState?.jurisdiction === 'state'}
+        title={selectedStateBreakdown === null
+          ? 'State estimate details'
+          : `${selectedStateBreakdown.stateLabel} estimate details`}
+      />
     </section>
   )
 }

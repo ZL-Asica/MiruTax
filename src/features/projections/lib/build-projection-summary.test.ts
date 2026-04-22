@@ -29,6 +29,15 @@ describe('buildProjectionSummary', () => {
 
     expect(result.projectedFederalLiabilityCents).toBe(13_449_00)
     expect(result.assumptions[0]).toContain('2025 IRS ordinary tax brackets')
+    expect(result.federalBreakdown).toMatchObject({
+      methodLabel: expect.stringContaining('2025 IRS brackets'),
+      grossIncomeCents: 100_000_00,
+      standardDeductionCents: 15_750_00,
+      taxableIncomeCents: 84_250_00,
+      ordinaryIncomeCents: 84_250_00,
+      grossLiabilityCents: 13_449_00,
+      refundOrDueCents: -13_449_00,
+    })
   })
 
   it('splits state estimates by state code and respects scoped adjustments', () => {
@@ -145,12 +154,32 @@ describe('buildProjectionSummary', () => {
         paymentsCents: 2_500_00,
         refundOrDueCents: 0,
         creditsCents: 400_00,
+        breakdown: expect.objectContaining({
+          methodLabel: 'Flat 5.00% rate',
+          grossIncomeCents: 60_000_00,
+          deductionsAndAdjustmentsCents: 0,
+          standardDeductionCents: 2_000_00,
+          taxableIncomeCents: 58_000_00,
+          grossLiabilityCents: 2_900_00,
+          creditsCents: 400_00,
+          paymentsCents: 2_500_00,
+          refundOrDueCents: 0,
+        }),
       }),
       expect.objectContaining({
         stateCode: 'IL',
         liabilityCents: 2_425_50,
         paymentsCents: 1_500_00,
         refundOrDueCents: -925_50,
+        breakdown: expect.objectContaining({
+          methodLabel: 'Flat 4.95% rate',
+          grossIncomeCents: 50_000_00,
+          standardDeductionCents: 1_000_00,
+          taxableIncomeCents: 49_000_00,
+          grossLiabilityCents: 2_425_50,
+          paymentsCents: 1_500_00,
+          refundOrDueCents: -925_50,
+        }),
       }),
     ])
     expect(result.projectedStateLiabilityCents).toBe(4_925_50)

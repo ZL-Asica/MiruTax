@@ -6,9 +6,27 @@ export interface JurisdictionProjectionSummary {
   refundOrDueCents: number
 }
 
+export interface JurisdictionProjectionBreakdown {
+  methodLabel: string
+  grossIncomeCents: number
+  taxExemptIncomeCents: number
+  deductionsAndAdjustmentsCents: number
+  taxableBaseBeforeStandardDeductionCents: number
+  standardDeductionCents: number
+  taxableIncomeCents: number
+  preferentialIncomeCents: number
+  ordinaryIncomeCents: number
+  grossLiabilityCents: number
+  creditsCents: number
+  paymentsCents: number
+  refundOrDueCents: number
+  calculationNotes: string[]
+}
+
 export interface StateProjectionSummary extends JurisdictionProjectionSummary {
   stateCode: string
   stateLabel: string
+  breakdown: JurisdictionProjectionBreakdown
 }
 
 export interface ProjectionSummary {
@@ -22,6 +40,7 @@ export interface ProjectionSummary {
   projectedTotalLiabilityCents: number
   projectedRefundOrDueCents: number
   federalSummary: JurisdictionProjectionSummary
+  federalBreakdown: JurisdictionProjectionBreakdown
   stateSummaries: StateProjectionSummary[]
   unsupportedItems: string[]
   assumptions: string[]
