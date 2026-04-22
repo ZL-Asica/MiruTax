@@ -17,10 +17,10 @@ export function AuthTurnstile({
 }: AuthTurnstileProps) {
   if (mode === 'bypass') {
     return (
-      <Alert className="border-emerald-500/20 bg-emerald-500/8 text-emerald-900">
+      <Alert className="border-emerald-400/25 bg-emerald-500/12 text-emerald-50">
         <ShieldCheck />
         <AlertTitle>Development bypass active</AlertTitle>
-        <AlertDescription>
+        <AlertDescription className="text-emerald-100/90">
           Local and agent-driven UI testing can continue without solving a challenge.
         </AlertDescription>
       </Alert>
@@ -44,7 +44,7 @@ export function AuthTurnstile({
       <Badge className="w-fit rounded-full" variant="secondary">
         Bot protection
       </Badge>
-      <div className="overflow-hidden rounded-[1.25rem] border border-border/70 bg-muted/30 p-3">
+      <div className="overflow-hidden rounded-[1.25rem] border border-white/12 bg-slate-900/80 p-3">
         <Turnstile
           className="w-full"
           onError={() => onTokenChange('')}
@@ -54,7 +54,7 @@ export function AuthTurnstile({
             action: 'sign-up',
             appearance: 'always',
             size: 'flexible',
-            theme: 'light',
+            theme: 'dark',
           }}
           siteKey={turnstileSiteKey}
         />

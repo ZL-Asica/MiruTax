@@ -3,6 +3,7 @@ import type { SignInValues, SignUpValues } from '../schemas/auth-form'
 import { useForm } from '@tanstack/react-form-start'
 
 import { useNavigate } from '@tanstack/react-router'
+import { useServerFn } from '@tanstack/react-start'
 
 import { useState } from 'react'
 import { authClient } from '@/shared/lib/auth-client'
@@ -16,6 +17,7 @@ import {
   signUpSchema,
 
 } from '../schemas/auth-form'
+import { signUpFn } from '../server/sign-up.functions'
 
 interface UseAuthFormOptions {
   redirectTo: string
@@ -65,6 +67,7 @@ export function useSignUpForm({
   turnstileMode,
 }: UseSignUpFormOptions) {
   const navigate = useNavigate()
+  const signUp = useServerFn(signUpFn)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
 
   const form = useForm({
@@ -98,15 +101,16 @@ export function useSignUpForm({
         return
       }
 
-      const result = await authClient.signUp.email({
-        name: parsed.data.name,
-        email: parsed.data.email,
-        password: parsed.data.password,
-      })
-
-      if (result.error) {
+      try {
+        await signUp({
+          data: parsed.data,
+        })
+      }
+      catch (caughtError) {
         setSubmissionError(
-          result.error.message ?? 'Unable to create your account.',
+          caughtError instanceof Error
+            ? caughtError.message
+            : 'Unable to create your account.',
         )
         return
       }

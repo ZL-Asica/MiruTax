@@ -8,6 +8,7 @@ declare namespace Cloudflare {
 		DATABASE_URL: string;
 		BETTER_AUTH_URL: string;
 		BETTER_AUTH_SECRET: string;
+		CLOUDFLARE_TURNSTILE_SECRET_KEY: string;
 	}
 }
 interface CloudflareBindings extends Cloudflare.Env {}
@@ -15,7 +16,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "DATABASE_URL" | "BETTER_AUTH_URL" | "BETTER_AUTH_SECRET">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "DATABASE_URL" | "BETTER_AUTH_URL" | "BETTER_AUTH_SECRET" | "CLOUDFLARE_TURNSTILE_SECRET_KEY">> {}
 }
 
 // Begin runtime types

@@ -43,13 +43,19 @@ interface AuthFormCardProps {
 type SignInFormApi = ReturnType<typeof useSignInForm>['form']
 type SignUpFormApi = ReturnType<typeof useSignUpForm>['form']
 
+const authInputClassName
+  = 'border-white/16 bg-slate-900/90 text-slate-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] placeholder:text-slate-400 focus-visible:border-sky-300/55 focus-visible:bg-slate-900'
+const authFieldDescriptionClassName = 'text-slate-300'
+const authTabsTriggerClassName
+  = 'text-slate-300 hover:text-slate-50 data-[state=active]:border-white/10 data-[state=active]:bg-white data-[state=active]:text-slate-950'
+
 export function AuthFormCard({ redirectTo }: AuthFormCardProps) {
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
   const signIn = useSignInForm({ redirectTo })
   const signUp = useSignUpForm({ redirectTo, turnstileMode })
 
   return (
-    <Card className="border-slate-900/10 bg-slate-950/96 text-slate-50 shadow-2xl shadow-slate-950/15 motion-safe:animate-[page-enter_600ms_ease-out]">
+    <Card className="overflow-hidden border-white/10 bg-[linear-gradient(180deg,rgba(15,23,42,0.98),rgba(2,6,23,0.97))] text-slate-50 shadow-2xl shadow-slate-950/20 motion-safe:animate-[page-enter_600ms_ease-out]">
       <CardHeader className="gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <Badge className="rounded-full" variant="secondary">
@@ -63,10 +69,10 @@ export function AuthFormCard({ redirectTo }: AuthFormCardProps) {
           </Badge>
         </div>
         <div className="flex flex-col gap-1">
-          <CardTitle className="text-2xl">
+          <CardTitle className="text-2xl text-white">
             Sign in or create your first tax workspace
           </CardTitle>
-          <CardDescription className="text-slate-300">
+          <CardDescription className="text-slate-200">
             Keep yearly tax tracking private, structured, and ready for later filing.
           </CardDescription>
         </div>
@@ -78,9 +84,13 @@ export function AuthFormCard({ redirectTo }: AuthFormCardProps) {
           onValueChange={value => setMode(value as 'sign-in' | 'sign-up')}
           value={mode}
         >
-          <TabsList className="w-full bg-white/8">
-            <TabsTrigger value="sign-in">Sign in</TabsTrigger>
-            <TabsTrigger value="sign-up">Create account</TabsTrigger>
+          <TabsList className="w-full rounded-full border border-white/10 bg-white/[0.07] p-1">
+            <TabsTrigger className={authTabsTriggerClassName} value="sign-in">
+              Sign in
+            </TabsTrigger>
+            <TabsTrigger className={authTabsTriggerClassName} value="sign-up">
+              Create account
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="sign-in">
@@ -119,8 +129,8 @@ function SignInPanel({
       }}
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">Welcome back</h2>
-        <p className="text-sm leading-6 text-slate-300">
+        <h2 className="text-xl font-semibold text-white">Welcome back</h2>
+        <p className="text-sm leading-6 text-slate-200">
           Resume your yearly tax ledger and refund tracking.
         </p>
       </div>
@@ -134,18 +144,18 @@ function SignInPanel({
             <Field
               data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             >
-              <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
+              <FieldLabel className="text-slate-100" htmlFor="sign-in-email">Email</FieldLabel>
               <Input
                 aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
                 autoComplete="email"
-                className="border-white/12 bg-white/6 text-white placeholder:text-slate-400"
+                className={authInputClassName}
                 id="sign-in-email"
                 onBlur={field.handleBlur}
                 onChange={event => field.handleChange(event.target.value)}
                 placeholder="name@example.com"
                 value={field.state.value}
               />
-              <FieldDescription className="text-slate-400">
+              <FieldDescription className={authFieldDescriptionClassName}>
                 Use the email attached to your MiruTax account.
               </FieldDescription>
               <FieldError errors={field.state.meta.errors} />
@@ -161,11 +171,11 @@ function SignInPanel({
             <Field
               data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             >
-              <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
+              <FieldLabel className="text-slate-100" htmlFor="sign-in-password">Password</FieldLabel>
               <Input
                 aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
                 autoComplete="current-password"
-                className="border-white/12 bg-white/6 text-white placeholder:text-slate-400"
+                className={authInputClassName}
                 id="sign-in-password"
                 onBlur={field.handleBlur}
                 onChange={event => field.handleChange(event.target.value)}
@@ -210,8 +220,8 @@ function SignUpPanel({
       }}
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-xl font-semibold">Create your account</h2>
-        <p className="text-sm leading-6 text-slate-300">
+        <h2 className="text-xl font-semibold text-white">Create your account</h2>
+        <p className="text-sm leading-6 text-slate-200">
           Start with one tax-year workspace, then layer income, withholding,
           credits, and residency changes over time.
         </p>
@@ -233,11 +243,11 @@ function SignUpPanel({
             <Field
               data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             >
-              <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
+              <FieldLabel className="text-slate-100" htmlFor="sign-up-name">Name</FieldLabel>
               <Input
                 aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
                 autoComplete="name"
-                className="border-white/12 bg-white/6 text-white placeholder:text-slate-400"
+                className={authInputClassName}
                 id="sign-up-name"
                 onBlur={field.handleBlur}
                 onChange={event => field.handleChange(event.target.value)}
@@ -257,11 +267,11 @@ function SignUpPanel({
             <Field
               data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             >
-              <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
+              <FieldLabel className="text-slate-100" htmlFor="sign-up-email">Email</FieldLabel>
               <Input
                 aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
                 autoComplete="email"
-                className="border-white/12 bg-white/6 text-white placeholder:text-slate-400"
+                className={authInputClassName}
                 id="sign-up-email"
                 onBlur={field.handleBlur}
                 onChange={event => field.handleChange(event.target.value)}
@@ -281,11 +291,11 @@ function SignUpPanel({
             <Field
               data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
             >
-              <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
+              <FieldLabel className="text-slate-100" htmlFor="sign-up-password">Password</FieldLabel>
               <Input
                 aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
                 autoComplete="new-password"
-                className="border-white/12 bg-white/6 text-white placeholder:text-slate-400"
+                className={authInputClassName}
                 id="sign-up-password"
                 onBlur={field.handleBlur}
                 onChange={event => field.handleChange(event.target.value)}
@@ -293,7 +303,7 @@ function SignUpPanel({
                 type="password"
                 value={field.state.value}
               />
-              <FieldDescription className="text-slate-400">
+              <FieldDescription className={authFieldDescriptionClassName}>
                 Your account protects the tax history you log across years.
               </FieldDescription>
               <FieldError errors={field.state.meta.errors} />
@@ -323,13 +333,16 @@ function SignUpPanel({
                 && !field.state.meta.isValid
               }
             >
-              <FieldLabel>Bot protection</FieldLabel>
+              <FieldLabel className="text-slate-100">Bot protection</FieldLabel>
               <AuthTurnstile
                 mode={turnstileMode}
                 onTokenChange={field.handleChange}
               />
-              <FieldDescription className="text-slate-400">
-                {getTurnstileMessage(turnstileMode)}
+              <FieldDescription className={authFieldDescriptionClassName}>
+                {getTurnstileMessage(
+                  turnstileMode,
+                  field.state.value.length > 0,
+                )}
               </FieldDescription>
               <FieldError errors={field.state.meta.errors} />
             </Field>

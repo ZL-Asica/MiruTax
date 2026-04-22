@@ -38,7 +38,7 @@ export function TaxYearWorkspaceCard({
           </Badge>
         </div>
         <CardTitle className="text-2xl">{title}</CardTitle>
-        <CardDescription className="text-slate-300">
+        <CardDescription className="text-slate-200">
           First slice foundation for timeline-driven tax tracking.
         </CardDescription>
       </CardHeader>
@@ -57,7 +57,7 @@ export function TaxYearWorkspaceCard({
             <Flag />
             <span className="text-sm font-medium">Residency</span>
           </div>
-          <p className="text-sm leading-6 text-slate-300">
+          <p className="text-sm leading-6 text-slate-200">
             Split-year and nonresident modeling is planned next.
           </p>
         </div>
@@ -67,7 +67,7 @@ export function TaxYearWorkspaceCard({
             <Wallet />
             <span className="text-sm font-medium">Payments</span>
           </div>
-          <p className="text-sm leading-6 text-slate-300">
+          <p className="text-sm leading-6 text-slate-200">
             Withholding, estimates, and credits will attach here.
           </p>
         </div>

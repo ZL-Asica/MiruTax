@@ -29,7 +29,7 @@ export function TaxYearWorkspaceList({
               Your workspaces
             </Badge>
             <CardTitle>Track one year at a time</CardTitle>
-            <CardDescription className="text-slate-300">
+            <CardDescription className="text-slate-200">
               This first protected flow establishes the yearly ledger structure for later refund and tax-paid monitoring.
             </CardDescription>
           </div>
@@ -54,7 +54,7 @@ export function TaxYearWorkspaceList({
               <Alert className="border-dashed border-white/20 bg-white/5 text-slate-50">
                 <FolderOpen />
                 <AlertTitle>No tax years yet</AlertTitle>
-                <AlertDescription className="text-slate-300">
+                <AlertDescription className="text-slate-200">
                   Create your first workspace on the left, then the next development slice can attach profile, residency, and income ledger data to it.
                 </AlertDescription>
               </Alert>
