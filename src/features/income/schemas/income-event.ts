@@ -150,8 +150,6 @@ export type ParsedIncomeEventFormValues = z.infer<typeof incomeEntryFormSchema>
 
 export function getDefaultFicaExemption(profile: TaxProfileRecord | null | undefined) {
   return profile?.isStudent === true
-    && profile?.federalTaxResidence === 'nra'
-    && (profile?.visaCategory === 'f1' || profile?.visaCategory === 'j1')
 }
 
 export function getIncomeEventNetAmountCents(input: {

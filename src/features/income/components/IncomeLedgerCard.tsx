@@ -30,11 +30,9 @@ import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldTitle,
 } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { OptionCombobox } from '@/shared/ui/option-combobox'
@@ -432,32 +430,34 @@ export function IncomeLedgerCard({
                               <div className="grid gap-4 md:grid-cols-2">
                                 <form.Field name="isFicaExempt">
                                   {field => (
-                                    <Field orientation="responsive">
-                                      <FieldTitle>FICA exemption</FieldTitle>
-                                      <FieldContent>
-                                        <div className="flex items-center gap-3">
+                                    <Field>
+                                      <FieldLabel>FICA exemption</FieldLabel>
+                                      <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800">
+                                        <div className="pt-0.5">
                                           <Switch
                                             checked={field.state.value}
                                             onCheckedChange={field.handleChange}
                                           />
-                                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                                            {field.state.value ? 'Exempt from Social Security and Medicare' : 'Social Security and Medicare apply'}
-                                          </span>
                                         </div>
-                                        <FieldDescription>
-                                          Defaults to exempt only for nonresident students on F-1 or J-1 context, but can be overridden.
-                                        </FieldDescription>
-                                      </FieldContent>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            {field.state.value ? 'Exempt from Social Security and Medicare' : 'Social Security and Medicare apply'}
+                                          </div>
+                                          <FieldDescription className="mt-1 max-w-none text-balance">
+                                            Defaults on automatically when the taxpayer is marked as a student, but can still be overridden per income entry.
+                                          </FieldDescription>
+                                        </div>
+                                      </div>
                                     </Field>
                                   )}
                                 </form.Field>
 
                                 <form.Field name="overrideCalculatedTaxes">
                                   {field => (
-                                    <Field orientation="responsive">
-                                      <FieldTitle>Tax override</FieldTitle>
-                                      <FieldContent>
-                                        <div className="flex items-center gap-3">
+                                    <Field>
+                                      <FieldLabel>Tax override</FieldLabel>
+                                      <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800">
+                                        <div className="pt-0.5">
                                           <Switch
                                             checked={field.state.value}
                                             onCheckedChange={(nextValue) => {
@@ -471,14 +471,16 @@ export function IncomeLedgerCard({
                                               }
                                             }}
                                           />
-                                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                                            {field.state.value ? 'Manual payroll values enabled' : 'Use calculated payroll values'}
-                                          </span>
                                         </div>
-                                        <FieldDescription>
-                                          Turn this on only when the paystub differs from the default estimate.
-                                        </FieldDescription>
-                                      </FieldContent>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                            {field.state.value ? 'Manual payroll values enabled' : 'Use calculated payroll values'}
+                                          </div>
+                                          <FieldDescription className="mt-1 max-w-none text-balance">
+                                            Turn this on only when the paystub differs from the default estimate.
+                                          </FieldDescription>
+                                        </div>
+                                      </div>
                                     </Field>
                                   )}
                                 </form.Field>

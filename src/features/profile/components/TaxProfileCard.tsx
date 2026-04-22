@@ -515,22 +515,24 @@ export function TaxProfileCard({
 
                 <form.Field name="isStudent">
                   {field => (
-                    <Field orientation="responsive">
-                      <FieldTitle>Student status</FieldTitle>
-                      <FieldContent>
-                        <div className="flex items-center gap-3">
+                    <Field>
+                      <FieldLabel>Student status</FieldLabel>
+                      <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800">
+                        <div className="pt-0.5">
                           <Switch
                             checked={field.state.value}
                             onCheckedChange={field.handleChange}
                           />
-                          <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {field.state.value ? 'Main taxpayer is a student' : 'Main taxpayer is not a student'}
-                          </span>
                         </div>
-                        <FieldDescription>
-                          Used for FICA exemption defaults on nonresident F-1 and J-1 wage income.
-                        </FieldDescription>
-                      </FieldContent>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {field.state.value ? 'Main taxpayer is a student' : 'Main taxpayer is not a student'}
+                          </div>
+                          <FieldDescription className="mt-1 max-w-none text-balance">
+                            Used for the default FICA handling on wage income entries.
+                          </FieldDescription>
+                        </div>
+                      </div>
                     </Field>
                   )}
                 </form.Field>
