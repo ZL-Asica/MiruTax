@@ -31,6 +31,7 @@ import { Select } from '@/shared/ui/select'
 
 interface TaxProfileCardProps {
   profile: TaxProfileRecord | null | undefined
+  taxYearId: string
   onSaved: (profile: TaxProfileRecord) => void
 }
 
@@ -43,10 +44,12 @@ function getOptionLabel(
 
 export function TaxProfileCard({
   profile,
+  taxYearId,
   onSaved,
 }: TaxProfileCardProps) {
   const { form, saveMessage, submissionError } = useTaxProfileForm({
     profile,
+    taxYearId,
     onSaved,
   })
 
@@ -69,7 +72,7 @@ export function TaxProfileCard({
       <CardHeader className="gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge className="w-fit rounded-full" variant="secondary">
-            Tax profile defaults
+            Personal information
           </Badge>
 
           <Badge
@@ -80,10 +83,9 @@ export function TaxProfileCard({
           </Badge>
         </div>
 
-        <CardTitle>Set taxpayer assumptions</CardTitle>
+        <CardTitle>Set year-specific personal info</CardTitle>
         <CardDescription>
-          Store year-wide defaults for filing status, federal tax residency, and
-          state context before the time-based residency timeline lands.
+          Keep filing status, federal tax residency, visa context, and default states inside this tax year workspace.
         </CardDescription>
 
         {summaryItems.length > 0
@@ -334,7 +336,7 @@ export function TaxProfileCard({
                   : (
                       <>
                         <Save data-icon="inline-start" />
-                        Save profile defaults
+                        Save personal information
                       </>
                     )}
               </Button>
@@ -343,10 +345,10 @@ export function TaxProfileCard({
 
           <Alert className="border-slate-200 bg-slate-50/90 text-slate-900">
             <ScrollText />
-            <AlertTitle>Foundation-only for now</AlertTitle>
+            <AlertTitle>Year-scoped defaults</AlertTitle>
             <AlertDescription>
-              These defaults apply across the year until the residency timeline,
-              income ledger, and jurisdiction-specific sourcing features land.
+              These defaults seed the projection for this tax year until the
+              residency timeline and event-level sourcing take over.
             </AlertDescription>
           </Alert>
         </form>

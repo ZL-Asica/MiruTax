@@ -10,6 +10,7 @@ import { saveTaxProfileFn } from '@/features/profile/server/save-tax-profile.fun
 
 interface UseTaxProfileFormOptions {
   profile: TaxProfileRecord | null | undefined
+  taxYearId: string
   onSaved: (profile: TaxProfileRecord) => void
 }
 
@@ -25,6 +26,7 @@ function getDefaultValues(profile: TaxProfileRecord | null | undefined) {
 
 export function useTaxProfileForm({
   profile,
+  taxYearId,
   onSaved,
 }: UseTaxProfileFormOptions) {
   const saveTaxProfile = useServerFn(saveTaxProfileFn)
@@ -47,10 +49,15 @@ export function useTaxProfileForm({
       }
 
       try {
-        const saved: TaxProfileRecord = await saveTaxProfile({ data: value })
+        const saved: TaxProfileRecord = await saveTaxProfile({
+          data: {
+            taxYearId,
+            profile: value,
+          },
+        })
 
         onSaved(saved)
-        setSaveMessage('Saved profile defaults for this workspace dashboard.')
+        setSaveMessage('Saved personal information for this tax year.')
         formApi.reset(getDefaultValues(saved))
       }
       catch (caughtError) {

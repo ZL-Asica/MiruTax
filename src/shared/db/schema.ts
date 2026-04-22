@@ -123,10 +123,10 @@ export const visaCategoryValues = [
   'other',
 ] as const
 
-export const taxProfile = sqliteTable('tax_profile', {
-  userId: text('user_id')
+export const taxYearProfile = sqliteTable('tax_year_profile', {
+  taxYearId: text('tax_year_id')
     .primaryKey()
-    .references(() => user.id, { onDelete: 'cascade' }),
+    .references(() => taxYear.id, { onDelete: 'cascade' }),
   filingStatus: text('filing_status', { enum: filingStatusValues }),
   federalTaxResidence: text('federal_tax_residence', {
     enum: federalTaxResidenceValues,
@@ -137,5 +137,100 @@ export const taxProfile = sqliteTable('tax_profile', {
   createdAt,
   updatedAt,
 }, table => [
-  index('tax_profile_user_id_idx').on(table.userId),
+  index('tax_year_profile_tax_year_id_idx').on(table.taxYearId),
+])
+
+export const residencyJurisdictionValues = ['federal', 'state'] as const
+
+export const residencyPeriod = sqliteTable('residency_period', {
+  id: text('id').primaryKey(),
+  taxYearId: text('tax_year_id')
+    .notNull()
+    .references(() => taxYear.id, { onDelete: 'cascade' }),
+  jurisdiction: text('jurisdiction', { enum: residencyJurisdictionValues }).notNull(),
+  status: text('status').notNull(),
+  stateCode: text('state_code'),
+  startDate: integer('start_date', { mode: 'timestamp_ms' }).notNull(),
+  endDate: integer('end_date', { mode: 'timestamp_ms' }).notNull(),
+  notes: text('notes'),
+  createdAt,
+  updatedAt,
+}, table => [
+  index('residency_period_tax_year_id_idx').on(table.taxYearId),
+  index('residency_period_tax_year_start_idx').on(table.taxYearId, table.startDate),
+])
+
+export const incomeCategoryValues = [
+  'salary',
+  'bonus',
+  'interest',
+  'dividends',
+  'qualified-dividends',
+  'short-term-capital-gains',
+  'long-term-capital-gains',
+  'tax-exempt-interest',
+  'other-income',
+] as const
+
+export const incomeEvent = sqliteTable('income_event', {
+  id: text('id').primaryKey(),
+  taxYearId: text('tax_year_id')
+    .notNull()
+    .references(() => taxYear.id, { onDelete: 'cascade' }),
+  category: text('category', { enum: incomeCategoryValues }).notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+  sourceState: text('source_state'),
+  description: text('description'),
+  notes: text('notes'),
+  createdAt,
+  updatedAt,
+}, table => [
+  index('income_event_tax_year_id_idx').on(table.taxYearId),
+  index('income_event_tax_year_date_idx').on(table.taxYearId, table.eventDate),
+])
+
+export const taxPaymentTypeValues = ['withholding', 'estimated-payment'] as const
+
+export const taxPayment = sqliteTable('tax_payment', {
+  id: text('id').primaryKey(),
+  taxYearId: text('tax_year_id')
+    .notNull()
+    .references(() => taxYear.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: taxPaymentTypeValues }).notNull(),
+  jurisdiction: text('jurisdiction', { enum: residencyJurisdictionValues }).notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+  stateCode: text('state_code'),
+  label: text('label'),
+  notes: text('notes'),
+  createdAt,
+  updatedAt,
+}, table => [
+  index('tax_payment_tax_year_id_idx').on(table.taxYearId),
+  index('tax_payment_tax_year_date_idx').on(table.taxYearId, table.eventDate),
+])
+
+export const taxAdjustmentKindValues = [
+  'credit',
+  'deduction',
+  'adjustment',
+  'manual-override',
+] as const
+
+export const taxAdjustment = sqliteTable('tax_adjustment', {
+  id: text('id').primaryKey(),
+  taxYearId: text('tax_year_id')
+    .notNull()
+    .references(() => taxYear.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: taxAdjustmentKindValues }).notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+  label: text('label').notNull(),
+  notes: text('notes'),
+  createdAt,
+  updatedAt,
+}, table => [
+  index('tax_adjustment_tax_year_id_idx').on(table.taxYearId),
+  index('tax_adjustment_tax_year_date_idx').on(table.taxYearId, table.eventDate),
 ])

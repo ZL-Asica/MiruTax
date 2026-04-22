@@ -4,21 +4,21 @@ import type { TaxProfileRecord } from '../types'
 import { eq } from 'drizzle-orm'
 
 import { db } from '@/shared/db'
-import { taxProfile } from '@/shared/db/schema'
+import { taxYearProfile } from '@/shared/db/schema'
 
-export async function getTaxProfile(userId: string) {
+export async function getTaxProfile(taxYearId: string) {
   const existing = await db
     .select({
-      filingStatus: taxProfile.filingStatus,
-      federalTaxResidence: taxProfile.federalTaxResidence,
-      visaCategory: taxProfile.visaCategory,
-      homeState: taxProfile.homeState,
-      workState: taxProfile.workState,
-      createdAt: taxProfile.createdAt,
-      updatedAt: taxProfile.updatedAt,
+      filingStatus: taxYearProfile.filingStatus,
+      federalTaxResidence: taxYearProfile.federalTaxResidence,
+      visaCategory: taxYearProfile.visaCategory,
+      homeState: taxYearProfile.homeState,
+      workState: taxYearProfile.workState,
+      createdAt: taxYearProfile.createdAt,
+      updatedAt: taxYearProfile.updatedAt,
     })
-    .from(taxProfile)
-    .where(eq(taxProfile.userId, userId))
+    .from(taxYearProfile)
+    .where(eq(taxYearProfile.taxYearId, taxYearId))
     .limit(1)
 
   if (existing[0] === undefined) {
@@ -37,13 +37,13 @@ export async function getTaxProfile(userId: string) {
 }
 
 export async function saveTaxProfile(
-  userId: string,
+  taxYearId: string,
   input: TaxProfileInput,
 ): Promise<TaxProfileRecord> {
   const now = new Date()
 
   const record = {
-    userId,
+    taxYearId,
     filingStatus: input.filingStatus ?? null,
     federalTaxResidence: input.federalTaxResidence ?? null,
     visaCategory: input.visaCategory ?? null,
@@ -54,10 +54,10 @@ export async function saveTaxProfile(
   }
 
   await db
-    .insert(taxProfile)
+    .insert(taxYearProfile)
     .values(record)
     .onConflictDoUpdate({
-      target: taxProfile.userId,
+      target: taxYearProfile.taxYearId,
       set: {
         filingStatus: record.filingStatus,
         federalTaxResidence: record.federalTaxResidence,
@@ -70,6 +70,7 @@ export async function saveTaxProfile(
 
   return {
     ...input,
+    createdAt: now,
     updatedAt: now,
   }
 }

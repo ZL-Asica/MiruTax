@@ -1,0 +1,50 @@
+import type { CreateTaxPaymentInput } from '../schemas/tax-payment'
+
+import { desc, eq } from 'drizzle-orm'
+
+import { db } from '@/shared/db'
+import { taxPayment } from '@/shared/db/schema'
+
+export async function listTaxPayments(taxYearId: string) {
+  const records = await db
+    .select()
+    .from(taxPayment)
+    .where(eq(taxPayment.taxYearId, taxYearId))
+    .orderBy(desc(taxPayment.eventDate), desc(taxPayment.createdAt))
+
+  return records.map(record => ({
+    ...record,
+    stateCode: record.stateCode ?? undefined,
+    label: record.label ?? undefined,
+    notes: record.notes ?? undefined,
+  }))
+}
+
+export async function createTaxPayment(
+  taxYearId: string,
+  input: CreateTaxPaymentInput,
+) {
+  const now = new Date()
+  const record = {
+    id: crypto.randomUUID(),
+    taxYearId,
+    type: input.type,
+    jurisdiction: input.jurisdiction,
+    amountCents: input.amountCents,
+    eventDate: input.eventDate,
+    stateCode: input.stateCode ?? null,
+    label: input.label ?? null,
+    notes: input.notes ?? null,
+    createdAt: now,
+    updatedAt: now,
+  }
+
+  await db.insert(taxPayment).values(record)
+
+  return {
+    ...record,
+    stateCode: input.stateCode,
+    label: input.label,
+    notes: input.notes,
+  }
+}
