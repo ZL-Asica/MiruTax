@@ -109,7 +109,7 @@ export function TaxAdjustmentsCard({
         parts.push('Residence state on date')
         break
       case 'all-residency-states':
-        parts.push('All residency states')
+        parts.push('All states on timeline')
         break
       case 'specific-state':
         parts.push(getStateLabel(adjustment.stateCode) ?? adjustment.stateCode ?? 'Specific state')

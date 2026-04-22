@@ -100,8 +100,8 @@ export const taxAdjustmentStateScopeOptions = [
     description: 'Apply it only to one named state.',
   },
   {
-    label: 'All residency states',
+    label: 'All states on timeline',
     value: 'all-residency-states',
-    description: 'Apply it to every state that appears in the residency timeline.',
+    description: 'Apply it to every state in the residency timeline, including resident, part-year, and nonresident states.',
   },
 ] as const

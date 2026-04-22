@@ -7,7 +7,9 @@ import {
   getEmploymentTaxDefaults,
   getIncomeEntryDefaultValues,
   getIncomeEntryFormValuesFromRecord,
+  getIncomeEntrySourceStateDefault,
   getIncomeEventNetAmountCents,
+  resolveIncomeEntrySourceStateOnTypeChange,
 } from './income-event'
 
 describe('income event helpers', () => {
@@ -234,6 +236,82 @@ describe('income event helpers', () => {
 
     expect(result.sourceState).toBe('CA')
     expect(result.isFicaExempt).toBe(true)
+  })
+
+  it('defaults investment income source state to no-source while keeping residency defaults for other entries', () => {
+    const residencyPeriods = [
+      {
+        id: 'period-1',
+        taxYearId: 'year-1',
+        jurisdiction: 'state',
+        status: 'resident',
+        stateCode: 'IL',
+        sourceStateCode: 'CA',
+        startDate: new Date('2025-01-01T12:00:00.000Z'),
+        endDate: new Date('2025-12-31T12:00:00.000Z'),
+        createdAt: new Date('2025-01-01T12:00:00.000Z'),
+        updatedAt: new Date('2025-01-01T12:00:00.000Z'),
+      },
+    ] as const
+
+    expect(getIncomeEntrySourceStateDefault({
+      entryType: 'employment',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('CA')
+    expect(getIncomeEntrySourceStateDefault({
+      entryType: 'other-income',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('CA')
+    expect(getIncomeEntrySourceStateDefault({
+      entryType: 'interest',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('')
+    expect(getIncomeEntrySourceStateDefault({
+      entryType: 'dividends',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('')
+    expect(getIncomeEntrySourceStateDefault({
+      entryType: 'capital-gains',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('')
+  })
+
+  it('only rewrites source state on type change when the current value still matches the prior default', () => {
+    const residencyPeriods = [
+      {
+        id: 'period-1',
+        taxYearId: 'year-1',
+        jurisdiction: 'state',
+        status: 'resident',
+        stateCode: 'IL',
+        sourceStateCode: 'CA',
+        startDate: new Date('2025-01-01T12:00:00.000Z'),
+        endDate: new Date('2025-12-31T12:00:00.000Z'),
+        createdAt: new Date('2025-01-01T12:00:00.000Z'),
+        updatedAt: new Date('2025-01-01T12:00:00.000Z'),
+      },
+    ] as const
+
+    expect(resolveIncomeEntrySourceStateOnTypeChange({
+      currentSourceState: 'CA',
+      nextEntryType: 'interest',
+      previousEntryType: 'employment',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('')
+
+    expect(resolveIncomeEntrySourceStateOnTypeChange({
+      currentSourceState: '',
+      nextEntryType: 'employment',
+      previousEntryType: 'interest',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('CA')
+
+    expect(resolveIncomeEntrySourceStateOnTypeChange({
+      currentSourceState: 'NY',
+      nextEntryType: 'interest',
+      previousEntryType: 'employment',
+      residencyPeriods: [...residencyPeriods],
+    })).toBe('NY')
   })
 
   it('hydrates edit-mode form values from an existing income record', () => {

@@ -21,6 +21,7 @@ import {
   getIncomeEntryLabel,
   getIncomeEventNetAmountCents,
   incomeEntryTypeOptions,
+  resolveIncomeEntrySourceStateOnTypeChange,
 } from '@/features/income/schemas/income-event'
 import { deleteIncomeEventFn } from '@/features/income/server/delete-income-event.functions'
 import { confirmDestructiveAction } from '@/shared/lib/confirm'
@@ -358,7 +359,25 @@ export function IncomeLedgerCard({
                     <Field>
                       <FieldLabel>Income type</FieldLabel>
                       <Select
-                        onValueChange={value => field.handleChange(value as typeof field.state.value)}
+                        onValueChange={(value) => {
+                          const nextEntryType = value as typeof field.state.value
+                          const currentSourceState = form.state.values.sourceState
+
+                          field.handleChange(nextEntryType)
+                          form.setFieldValue('sourceState', resolveIncomeEntrySourceStateOnTypeChange({
+                            currentSourceState,
+                            nextEntryType,
+                            previousEntryType: field.state.value,
+                            residencyPeriods,
+                          }))
+
+                          if (
+                            nextEntryType === 'interest'
+                            && profile?.federalTaxResidence === 'nra'
+                          ) {
+                            form.setFieldValue('taxExemptInterest', true)
+                          }
+                        }}
                         value={field.state.value}
                       >
                         <SelectTrigger>
@@ -604,19 +623,25 @@ export function IncomeLedgerCard({
                               {field => (
                                 <Field>
                                   <FieldLabel>Tax treatment</FieldLabel>
-                                  <Button
-                                    disabled={isNraInterest}
-                                    onClick={() => field.handleChange(!field.state.value)}
-                                    type="button"
-                                    variant={field.state.value ? 'secondary' : 'outline'}
-                                  >
-                                    {field.state.value ? 'Tax-exempt interest' : 'Taxable interest'}
-                                  </Button>
-                                  <FieldDescription>
-                                    {isNraInterest
-                                      ? 'Interest defaults to tax-exempt for the current NRA identity.'
-                                      : 'Use tax-exempt only for municipal or otherwise exempt interest.'}
-                                  </FieldDescription>
+                                  <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800">
+                                    <div className="pt-0.5">
+                                      <Switch
+                                        checked={field.state.value}
+                                        disabled={isNraInterest}
+                                        onCheckedChange={field.handleChange}
+                                      />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                                        {field.state.value ? 'Tax-exempt interest' : 'Taxable interest'}
+                                      </div>
+                                      <FieldDescription className="mt-1 max-w-none">
+                                        {isNraInterest
+                                          ? 'Interest stays tax-exempt for the current NRA identity.'
+                                          : 'Turn this on only for municipal or otherwise exempt interest.'}
+                                      </FieldDescription>
+                                    </div>
+                                  </div>
                                 </Field>
                               )}
                             </form.Field>

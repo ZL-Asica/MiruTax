@@ -401,14 +401,16 @@ export function getIncomeEntryDefaultValues({
   taxYearNumber: number
 }): IncomeEventFormValues {
   const isFicaExempt = getDefaultFicaExemption(profile)
-  const stateDefaults = getResidencyStateDefaults(residencyPeriods)
 
   return {
     entryType: 'employment',
     amount: '',
     eventDate: `${taxYearNumber}-01-01`,
     acquiredDate: `${taxYearNumber - 1}-01-01`,
-    sourceState: stateDefaults.sourceState ?? '',
+    sourceState: getIncomeEntrySourceStateDefault({
+      entryType: 'employment',
+      residencyPeriods,
+    }),
     taxExemptInterest: profile?.federalTaxResidence === 'nra',
     qualifiedDividendAmount: '',
     federalWithholding: '',
@@ -420,6 +422,53 @@ export function getIncomeEntryDefaultValues({
     description: '',
     notes: '',
   }
+}
+
+export function getIncomeEntrySourceStateDefault({
+  entryType,
+  residencyPeriods,
+}: {
+  entryType: IncomeEntryType
+  residencyPeriods: ResidencyPeriodRecord[]
+}) {
+  switch (entryType) {
+    case 'interest':
+    case 'dividends':
+    case 'capital-gains':
+      return ''
+    case 'employment':
+    case 'other-income':
+      return getResidencyStateDefaults(residencyPeriods).sourceState ?? ''
+  }
+}
+
+export function resolveIncomeEntrySourceStateOnTypeChange({
+  currentSourceState,
+  nextEntryType,
+  previousEntryType,
+  residencyPeriods,
+}: {
+  currentSourceState: string
+  nextEntryType: IncomeEntryType
+  previousEntryType: IncomeEntryType
+  residencyPeriods: ResidencyPeriodRecord[]
+}) {
+  const previousDefaultSourceState = getIncomeEntrySourceStateDefault({
+    entryType: previousEntryType,
+    residencyPeriods,
+  })
+
+  if (
+    currentSourceState.length === 0
+    || currentSourceState === previousDefaultSourceState
+  ) {
+    return getIncomeEntrySourceStateDefault({
+      entryType: nextEntryType,
+      residencyPeriods,
+    })
+  }
+
+  return currentSourceState
 }
 
 export function getIncomeEntryFormValuesFromRecord(record: {
