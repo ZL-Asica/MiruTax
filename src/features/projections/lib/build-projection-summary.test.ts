@@ -3,97 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { buildProjectionSummary } from './build-projection-summary'
 
 describe('buildProjectionSummary', () => {
-  it('builds a rough projection with explicit assumptions', () => {
+  it('uses hard-coded federal brackets and standard deductions for the selected tax year', () => {
     const result = buildProjectionSummary({
-      profile: {
-        filingStatus: 'single',
-        federalTaxResidence: 'ra',
-      },
-      residencyPeriods: [
-        {
-          id: 'period-1',
-          taxYearId: 'year-1',
-          jurisdiction: 'state',
-          status: 'resident',
-          stateCode: 'IL',
-          sourceStateCode: 'IL',
-          stateTaxTreatment: 'flat',
-          stateStandardDeductionCents: 500_00,
-          stateFlatRateBasisPoints: 495,
-          startDate: new Date('2025-01-01T12:00:00.000Z'),
-          endDate: new Date('2025-12-31T12:00:00.000Z'),
-          createdAt: new Date('2025-01-01T12:00:00.000Z'),
-          updatedAt: new Date('2025-01-01T12:00:00.000Z'),
-        },
-      ],
-      incomeEvents: [
-        {
-          id: 'income-1',
-          taxYearId: 'year-1',
-          category: 'salary',
-          amountCents: 10_000_00,
-          eventDate: new Date('2025-01-15T12:00:00.000Z'),
-          isFicaExempt: false,
-          createdAt: new Date('2025-01-15T12:00:00.000Z'),
-          updatedAt: new Date('2025-01-15T12:00:00.000Z'),
-        },
-        {
-          id: 'income-2',
-          taxYearId: 'year-1',
-          category: 'tax-exempt-interest',
-          amountCents: 500_00,
-          eventDate: new Date('2025-02-01T12:00:00.000Z'),
-          isFicaExempt: false,
-          createdAt: new Date('2025-02-01T12:00:00.000Z'),
-          updatedAt: new Date('2025-02-01T12:00:00.000Z'),
-        },
-      ],
-      taxPayments: [
-        {
-          id: 'payment-1',
-          taxYearId: 'year-1',
-          type: 'withholding',
-          jurisdiction: 'federal',
-          amountCents: 1_900_00,
-          eventDate: new Date('2025-01-31T12:00:00.000Z'),
-          createdAt: new Date('2025-01-31T12:00:00.000Z'),
-          updatedAt: new Date('2025-01-31T12:00:00.000Z'),
-        },
-      ],
-      taxAdjustments: [
-        {
-          id: 'adjustment-1',
-          taxYearId: 'year-1',
-          kind: 'deduction',
-          amountCents: 1_000_00,
-          eventDate: new Date('2025-03-01T12:00:00.000Z'),
-          label: 'HSA deduction',
-          createdAt: new Date('2025-03-01T12:00:00.000Z'),
-          updatedAt: new Date('2025-03-01T12:00:00.000Z'),
-        },
-        {
-          id: 'credit-1',
-          taxYearId: 'year-1',
-          kind: 'credit',
-          amountCents: 250_00,
-          eventDate: new Date('2025-04-01T12:00:00.000Z'),
-          label: 'Manual credit',
-          createdAt: new Date('2025-04-01T12:00:00.000Z'),
-          updatedAt: new Date('2025-04-01T12:00:00.000Z'),
-        },
-      ],
-    })
-
-    expect(result.grossIncomeCents).toBe(10_500_00)
-    expect(result.deductionsAndAdjustmentsCents).toBe(1_000_00)
-    expect(result.creditsCents).toBe(250_00)
-    expect(result.projectedFederalLiabilityCents).toBeGreaterThan(0)
-    expect(result.projectedStateLiabilityCents).toBeGreaterThan(0)
-    expect(result.assumptions.length).toBeGreaterThan(0)
-  })
-
-  it('uses a simplified preferential federal rate for qualified dividends', () => {
-    const result = buildProjectionSummary({
+      taxYearNumber: 2025,
       profile: {
         filingStatus: 'single',
         federalTaxResidence: 'ra',
@@ -103,8 +15,8 @@ describe('buildProjectionSummary', () => {
         {
           id: 'income-1',
           taxYearId: 'year-1',
-          category: 'qualified-dividends',
-          amountCents: 1_000_00,
+          category: 'salary',
+          amountCents: 100_000_00,
           eventDate: new Date('2025-05-01T12:00:00.000Z'),
           isFicaExempt: false,
           createdAt: new Date('2025-05-01T12:00:00.000Z'),
@@ -115,12 +27,139 @@ describe('buildProjectionSummary', () => {
       taxAdjustments: [],
     })
 
-    expect(result.projectedFederalLiabilityCents).toBe(15000)
-    expect(result.unsupportedItems).toEqual([])
+    expect(result.projectedFederalLiabilityCents).toBe(13_449_00)
+    expect(result.assumptions[0]).toContain('2025 IRS ordinary tax brackets')
   })
 
-  it('returns a positive refund-or-due value when tracked payments and wage withholding exceed liability', () => {
+  it('splits state estimates by state code and respects scoped adjustments', () => {
     const result = buildProjectionSummary({
+      taxYearNumber: 2025,
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'ra',
+      },
+      residencyPeriods: [
+        {
+          id: 'il-period',
+          taxYearId: 'year-1',
+          jurisdiction: 'state',
+          status: 'resident',
+          stateCode: 'IL',
+          sourceStateCode: 'IL',
+          stateTaxTreatment: 'flat',
+          stateStandardDeductionCents: 1_000_00,
+          stateFlatRateBasisPoints: 495,
+          startDate: new Date('2025-01-01T12:00:00.000Z'),
+          endDate: new Date('2025-06-30T12:00:00.000Z'),
+          createdAt: new Date('2025-01-01T12:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T12:00:00.000Z'),
+        },
+        {
+          id: 'ca-period',
+          taxYearId: 'year-1',
+          jurisdiction: 'state',
+          status: 'resident',
+          stateCode: 'CA',
+          sourceStateCode: 'CA',
+          stateTaxTreatment: 'flat',
+          stateStandardDeductionCents: 2_000_00,
+          stateFlatRateBasisPoints: 500,
+          startDate: new Date('2025-07-01T12:00:00.000Z'),
+          endDate: new Date('2025-12-31T12:00:00.000Z'),
+          createdAt: new Date('2025-07-01T12:00:00.000Z'),
+          updatedAt: new Date('2025-07-01T12:00:00.000Z'),
+        },
+      ],
+      incomeEvents: [
+        {
+          id: 'income-il',
+          taxYearId: 'year-1',
+          category: 'salary',
+          amountCents: 50_000_00,
+          eventDate: new Date('2025-03-01T12:00:00.000Z'),
+          sourceState: 'IL',
+          stateWithholdingCents: 1_500_00,
+          isFicaExempt: false,
+          createdAt: new Date('2025-03-01T12:00:00.000Z'),
+          updatedAt: new Date('2025-03-01T12:00:00.000Z'),
+        },
+        {
+          id: 'income-ca',
+          taxYearId: 'year-1',
+          category: 'salary',
+          amountCents: 60_000_00,
+          eventDate: new Date('2025-09-01T12:00:00.000Z'),
+          sourceState: 'CA',
+          stateWithholdingCents: 2_000_00,
+          isFicaExempt: false,
+          createdAt: new Date('2025-09-01T12:00:00.000Z'),
+          updatedAt: new Date('2025-09-01T12:00:00.000Z'),
+        },
+      ],
+      taxPayments: [
+        {
+          id: 'payment-ca',
+          taxYearId: 'year-1',
+          type: 'estimated-payment',
+          jurisdiction: 'state',
+          stateCode: 'CA',
+          amountCents: 500_00,
+          eventDate: new Date('2025-10-01T12:00:00.000Z'),
+          createdAt: new Date('2025-10-01T12:00:00.000Z'),
+          updatedAt: new Date('2025-10-01T12:00:00.000Z'),
+        },
+      ],
+      taxAdjustments: [
+        {
+          id: 'federal-deduction',
+          taxYearId: 'year-1',
+          kind: 'deduction',
+          amountCents: 1_000_00,
+          eventDate: new Date('2025-03-15T12:00:00.000Z'),
+          label: 'Federal-only deduction',
+          appliesToFederal: true,
+          stateScope: 'none',
+          createdAt: new Date('2025-03-15T12:00:00.000Z'),
+          updatedAt: new Date('2025-03-15T12:00:00.000Z'),
+        },
+        {
+          id: 'ca-credit',
+          taxYearId: 'year-1',
+          kind: 'credit',
+          amountCents: 400_00,
+          eventDate: new Date('2025-10-15T12:00:00.000Z'),
+          label: 'CA credit',
+          appliesToFederal: false,
+          stateScope: 'specific-state',
+          stateCode: 'CA',
+          createdAt: new Date('2025-10-15T12:00:00.000Z'),
+          updatedAt: new Date('2025-10-15T12:00:00.000Z'),
+        },
+      ],
+    })
+
+    expect(result.stateSummaries).toEqual([
+      expect.objectContaining({
+        stateCode: 'CA',
+        liabilityCents: 2_500_00,
+        paymentsCents: 2_500_00,
+        refundOrDueCents: 0,
+        creditsCents: 400_00,
+      }),
+      expect.objectContaining({
+        stateCode: 'IL',
+        liabilityCents: 2_425_50,
+        paymentsCents: 1_500_00,
+        refundOrDueCents: -925_50,
+      }),
+    ])
+    expect(result.projectedStateLiabilityCents).toBe(4_925_50)
+    expect(result.statePaymentsCents).toBe(4_000_00)
+  })
+
+  it('uses a supported-year fallback when a newer tax year exists than the hard-coded federal tables', () => {
+    const result = buildProjectionSummary({
+      taxYearNumber: 2027,
       profile: {
         filingStatus: 'single',
         federalTaxResidence: 'ra',
@@ -131,30 +170,19 @@ describe('buildProjectionSummary', () => {
           id: 'income-1',
           taxYearId: 'year-1',
           category: 'salary',
-          amountCents: 1_000_00,
-          federalWithholdingCents: 300_00,
-          eventDate: new Date('2025-01-10T12:00:00.000Z'),
+          amountCents: 10_000_00,
+          eventDate: new Date('2027-01-15T12:00:00.000Z'),
           isFicaExempt: false,
-          createdAt: new Date('2025-01-10T12:00:00.000Z'),
-          updatedAt: new Date('2025-01-10T12:00:00.000Z'),
+          createdAt: new Date('2027-01-15T12:00:00.000Z'),
+          updatedAt: new Date('2027-01-15T12:00:00.000Z'),
         },
       ],
-      taxPayments: [
-        {
-          id: 'payment-1',
-          taxYearId: 'year-1',
-          type: 'withholding',
-          jurisdiction: 'federal',
-          amountCents: 500_00,
-          eventDate: new Date('2025-01-31T12:00:00.000Z'),
-          createdAt: new Date('2025-01-31T12:00:00.000Z'),
-          updatedAt: new Date('2025-01-31T12:00:00.000Z'),
-        },
-      ],
+      taxPayments: [],
       taxAdjustments: [],
     })
 
-    expect(result.projectedRefundOrDueCents).toBeGreaterThan(0)
-    expect(result.federalPaymentsCents).toBe(80000)
+    expect(result.unsupportedItems).toContain(
+      'Tax year 2027 is using 2026 federal brackets and standard deductions until exact tables are added.',
+    )
   })
 })

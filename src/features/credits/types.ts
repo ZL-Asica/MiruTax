@@ -1,6 +1,10 @@
-import type { taxAdjustmentKindValues } from '@/shared/db/schema'
+import type {
+  taxAdjustmentKindValues,
+  taxAdjustmentStateScopeValues,
+} from '@/shared/db/schema'
 
 export type TaxAdjustmentKind = (typeof taxAdjustmentKindValues)[number]
+export type TaxAdjustmentStateScope = (typeof taxAdjustmentStateScopeValues)[number]
 
 export interface TaxAdjustmentRecord {
   id: string
@@ -9,6 +13,9 @@ export interface TaxAdjustmentRecord {
   amountCents: number
   eventDate: Date
   label: string
+  appliesToFederal: boolean
+  stateScope: TaxAdjustmentStateScope
+  stateCode?: string
   notes?: string
   createdAt: Date
   updatedAt: Date
@@ -19,5 +26,8 @@ export interface TaxAdjustmentFormValues {
   amount: string
   eventDate: string
   label: string
+  appliesToFederal: boolean
+  stateScope: TaxAdjustmentStateScope
+  stateCode: string
   notes: string
 }

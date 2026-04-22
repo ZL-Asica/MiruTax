@@ -61,6 +61,7 @@ export async function getTaxYearWorkspace(userId: string, taxYearId: string) {
     taxAdjustments,
     timelineWarnings: getTimelineWarnings(residencyPeriods),
     projection: buildProjectionSummary({
+      taxYearNumber: taxYearRecord[0].year,
       profile,
       residencyPeriods,
       incomeEvents,

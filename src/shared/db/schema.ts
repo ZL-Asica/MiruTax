@@ -253,6 +253,13 @@ export const taxAdjustmentKindValues = [
   'manual-override',
 ] as const
 
+export const taxAdjustmentStateScopeValues = [
+  'none',
+  'residency-state-at-date',
+  'specific-state',
+  'all-residency-states',
+] as const
+
 export const taxAdjustment = sqliteTable('tax_adjustment', {
   id: text('id').primaryKey(),
   taxYearId: text('tax_year_id')
@@ -262,6 +269,13 @@ export const taxAdjustment = sqliteTable('tax_adjustment', {
   amountCents: integer('amount_cents').notNull(),
   eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
   label: text('label').notNull(),
+  appliesToFederal: integer('applies_to_federal', { mode: 'boolean' })
+    .notNull()
+    .default(true),
+  stateScope: text('state_scope', { enum: taxAdjustmentStateScopeValues })
+    .notNull()
+    .default('none'),
+  stateCode: text('state_code'),
   notes: text('notes'),
   createdAt,
   updatedAt,

@@ -14,6 +14,7 @@ export async function listTaxAdjustments(taxYearId: string) {
 
   return records.map(record => ({
     ...record,
+    stateCode: record.stateCode ?? undefined,
     notes: record.notes ?? undefined,
   }))
 }
@@ -30,6 +31,9 @@ export async function createTaxAdjustment(
     amountCents: input.amountCents,
     eventDate: input.eventDate,
     label: input.label,
+    appliesToFederal: input.appliesToFederal,
+    stateScope: input.stateScope,
+    stateCode: input.stateCode ?? null,
     notes: input.notes ?? null,
     createdAt: now,
     updatedAt: now,
@@ -39,6 +43,7 @@ export async function createTaxAdjustment(
 
   return {
     ...record,
+    stateCode: input.stateCode,
     notes: input.notes,
   }
 }
@@ -73,6 +78,9 @@ export async function updateTaxAdjustment(
       amountCents: input.amountCents,
       eventDate: input.eventDate,
       label: input.label,
+      appliesToFederal: input.appliesToFederal,
+      stateScope: input.stateScope,
+      stateCode: input.stateCode ?? null,
       notes: input.notes ?? null,
       updatedAt: now,
     })
@@ -90,6 +98,9 @@ export async function updateTaxAdjustment(
     amountCents: input.amountCents,
     eventDate: input.eventDate,
     label: input.label,
+    appliesToFederal: input.appliesToFederal,
+    stateScope: input.stateScope,
+    stateCode: input.stateCode,
     notes: input.notes,
     createdAt: existing[0].createdAt,
     updatedAt: now,

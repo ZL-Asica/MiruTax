@@ -36,42 +36,87 @@ export function ProjectionSummaryCard({
       <div className="grid gap-4 px-5 py-5 md:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60">
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-            Projected liability
+            Federal estimate
           </p>
           <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-slate-50">
-            {formatCurrencyFromCents(projection.projectedTotalLiabilityCents)}
+            {formatCurrencyFromCents(projection.federalSummary.refundOrDueCents)}
           </p>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Federal
+            Liability
             {' '}
-            {formatCurrencyFromCents(projection.projectedFederalLiabilityCents)}
+            {formatCurrencyFromCents(projection.federalSummary.liabilityCents)}
             {' '}
-            + state
+            • payments
             {' '}
-            {formatCurrencyFromCents(projection.projectedStateLiabilityCents)}
+            {formatCurrencyFromCents(projection.federalSummary.paymentsCents)}
           </p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60">
           <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-            Payments already tracked
+            State estimate
           </p>
           <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-slate-50">
             {formatCurrencyFromCents(
-              projection.federalPaymentsCents + projection.statePaymentsCents,
+              projection.stateSummaries.reduce(
+                (total, summary) => total + summary.refundOrDueCents,
+                0,
+              ),
             )}
           </p>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Federal
+            Liability
             {' '}
-            {formatCurrencyFromCents(projection.federalPaymentsCents)}
+            {formatCurrencyFromCents(projection.projectedStateLiabilityCents)}
             {' '}
-            + state
+            • payments
             {' '}
             {formatCurrencyFromCents(projection.statePaymentsCents)}
           </p>
         </div>
       </div>
+
+      {projection.stateSummaries.length > 0
+        ? (
+            <div className="px-5 pb-5">
+              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                <table className="min-w-full table-fixed text-sm">
+                  <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
+                    <tr>
+                      <th className="w-40 px-4 py-3 font-medium">State</th>
+                      <th className="w-32 px-4 py-3 font-medium">Liability</th>
+                      <th className="w-32 px-4 py-3 font-medium">Payments</th>
+                      <th className="px-4 py-3 font-medium">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projection.stateSummaries.map(summary => (
+                      <tr className="border-t border-slate-200 dark:border-slate-800" key={summary.stateCode}>
+                        <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                          <div className="font-medium text-slate-950 dark:text-slate-50">
+                            {summary.stateLabel}
+                          </div>
+                          <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                            {summary.stateCode}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                          {formatCurrencyFromCents(summary.liabilityCents)}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                          {formatCurrencyFromCents(summary.paymentsCents)}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
+                          {formatCurrencyFromCents(summary.refundOrDueCents)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        : null}
 
       <div className="space-y-4 px-5 pb-5">
         {timelineWarnings.length > 0

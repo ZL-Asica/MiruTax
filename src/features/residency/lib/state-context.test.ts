@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   estimateStateTaxLiabilityCents,
+  getActiveResidenceStateCode,
+  getLatestStateTaxProfile,
+  getLatestStateTaxProfilesByState,
   getResidencyStateDefaults,
-  getResidencyStateTaxProfile,
+  resolveStateCodeForEvent,
 } from './state-context'
 
 describe('state context helpers', () => {
@@ -50,7 +53,7 @@ describe('state context helpers', () => {
   })
 
   it('uses the stored state tax profile for flat-rate estimates', () => {
-    expect(getResidencyStateTaxProfile(basePeriods)).toMatchObject({
+    expect(getLatestStateTaxProfile(basePeriods)).toMatchObject({
       stateCode: 'IL',
       sourceStateCode: 'GA',
       stateTaxTreatment: 'flat',
@@ -78,5 +81,33 @@ describe('state context helpers', () => {
       taxableIncomeCents: 10_000_00,
       preferentialIncomeCents: 3_000_00,
     })).toBe(120_00)
+  })
+
+  it('resolves the active residence state for a dated event', () => {
+    expect(getActiveResidenceStateCode(basePeriods, new Date('2026-05-01T12:00:00.000Z'))).toBe('IL')
+    expect(resolveStateCodeForEvent({
+      periods: basePeriods,
+      eventDate: new Date('2026-05-01T12:00:00.000Z'),
+    })).toBe('IL')
+    expect(resolveStateCodeForEvent({
+      periods: basePeriods,
+      eventDate: new Date('2026-05-01T12:00:00.000Z'),
+      sourceStateCode: 'CA',
+    })).toBe('CA')
+  })
+
+  it('returns one latest state tax profile per state', () => {
+    const profiles = getLatestStateTaxProfilesByState([
+      ...basePeriods,
+      {
+        ...basePeriods[0],
+        id: 'state-2',
+        stateCode: 'CA',
+        sourceStateCode: 'CA',
+        updatedAt: new Date('2026-06-01T12:00:00.000Z'),
+      },
+    ])
+
+    expect(profiles.map(profile => profile.stateCode)).toEqual(['CA', 'IL'])
   })
 })

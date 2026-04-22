@@ -12,16 +12,21 @@ import {
 import { useState } from 'react'
 
 import { useCreateTaxAdjustmentForm } from '@/features/credits/hooks/use-create-tax-adjustment-form'
-import { taxAdjustmentKindOptions } from '@/features/credits/schemas/tax-adjustment'
+import {
+  taxAdjustmentKindOptions,
+  taxAdjustmentStateScopeOptions,
+} from '@/features/credits/schemas/tax-adjustment'
 import { deleteTaxAdjustmentFn } from '@/features/credits/server/delete-tax-adjustment.functions'
 import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
+import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
+import { OptionCombobox } from '@/shared/ui/option-combobox'
 import {
   Select,
   SelectContent,
@@ -29,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui/select'
+import { Switch } from '@/shared/ui/switch'
 import { Textarea } from '@/shared/ui/textarea'
 
 interface TaxAdjustmentsCardProps {
@@ -92,6 +98,26 @@ export function TaxAdjustmentsCard({
     allowedKinds?.includes(option.value) ?? true,
   )
   const shouldShowKindField = kindOptions.length > 1
+
+  function getAdjustmentScopeLabel(adjustment: TaxAdjustmentRecord) {
+    const parts = adjustment.appliesToFederal ? ['Federal'] : []
+
+    switch (adjustment.stateScope) {
+      case 'none':
+        break
+      case 'residency-state-at-date':
+        parts.push('Residence state on date')
+        break
+      case 'all-residency-states':
+        parts.push('All residency states')
+        break
+      case 'specific-state':
+        parts.push(getStateLabel(adjustment.stateCode) ?? adjustment.stateCode ?? 'Specific state')
+        break
+    }
+
+    return parts.join(' • ') || 'Not applied'
+  }
 
   async function handleDelete(adjustmentId: string) {
     if (!confirmDestructiveAction('Delete this tax adjustment entry?')) {
@@ -178,6 +204,7 @@ export function TaxAdjustmentsCard({
                     <th className="w-32 px-4 py-3 font-medium">Date</th>
                     <th className="w-32 px-4 py-3 font-medium">Kind</th>
                     <th className="w-32 px-4 py-3 font-medium">Amount</th>
+                    <th className="w-52 px-4 py-3 font-medium">Applies to</th>
                     <th className="px-4 py-3 font-medium">Label</th>
                     <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
                   </tr>
@@ -193,6 +220,11 @@ export function TaxAdjustmentsCard({
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
                         {formatCurrencyFromCents(adjustment.amountCents)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        <div className="break-words">
+                          {getAdjustmentScopeLabel(adjustment)}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
@@ -342,6 +374,73 @@ export function TaxAdjustmentsCard({
                   </Field>
                 )}
               </form.Field>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <form.Field name="appliesToFederal">
+                  {field => (
+                    <Field>
+                      <FieldLabel>Federal return</FieldLabel>
+                      <div className="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800">
+                        <div className="pt-0.5">
+                          <Switch
+                            checked={field.state.value}
+                            onCheckedChange={field.handleChange}
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1 text-sm text-slate-700 dark:text-slate-200">
+                          {field.state.value
+                            ? 'Apply this entry to the federal estimate.'
+                            : 'Do not apply this entry to the federal estimate.'}
+                        </div>
+                      </div>
+                    </Field>
+                  )}
+                </form.Field>
+
+                <form.Field name="stateScope">
+                  {field => (
+                    <Field>
+                      <FieldLabel>State return</FieldLabel>
+                      <Select
+                        onValueChange={value =>
+                          field.handleChange(value as TaxAdjustmentFormValues['stateScope'])}
+                        value={field.state.value}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choose how this applies to state returns" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {taxAdjustmentStateScopeOptions.map(option => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
+              </div>
+
+              <form.Subscribe selector={state => state.values.stateScope}>
+                {stateScope => stateScope === 'specific-state'
+                  ? (
+                      <form.Field name="stateCode">
+                        {field => (
+                          <Field>
+                            <FieldLabel>Specific state</FieldLabel>
+                            <OptionCombobox
+                              onChange={field.handleChange}
+                              options={usStateComboboxOptions}
+                              placeholder="Search state name or code"
+                              value={field.state.value}
+                            />
+                          </Field>
+                        )}
+                      </form.Field>
+                    )
+                  : null}
+              </form.Subscribe>
 
               <form.Field name="notes">
                 {field => (

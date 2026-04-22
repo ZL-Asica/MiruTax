@@ -123,6 +123,7 @@ export function TaxYearWorkspacePage({
     payment => payment.jurisdiction === 'state',
   ).length
   const projection = buildProjectionSummary({
+    taxYearNumber: taxYear.year,
     profile,
     residencyPeriods,
     incomeEvents,
@@ -168,7 +169,12 @@ export function TaxYearWorkspacePage({
           <div>
             <SummaryRow
               label="Estimated result"
-              supporting="Positive means refund. Negative means amount owed."
+              supporting={`Federal ${formatCurrencyFromCents(projection.federalSummary.refundOrDueCents)} • State ${formatCurrencyFromCents(
+                projection.stateSummaries.reduce(
+                  (total, summary) => total + summary.refundOrDueCents,
+                  0,
+                ),
+              )}`}
               value={formatCurrencyFromCents(projection.projectedRefundOrDueCents)}
             />
             <SummaryRow
@@ -178,7 +184,7 @@ export function TaxYearWorkspacePage({
             />
             <SummaryRow
               label="Tax payments tracked"
-              supporting={`${taxPayments.length} payment rows across federal and state`}
+              supporting={`Federal ${formatCurrencyFromCents(projection.federalPaymentsCents)} • State ${formatCurrencyFromCents(projection.statePaymentsCents)}`}
               value={formatCurrencyFromCents(
                 projection.federalPaymentsCents + projection.statePaymentsCents,
               )}

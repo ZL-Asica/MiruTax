@@ -31,31 +31,23 @@ function comparePeriods(left: ResidencyPeriodRecord, right: ResidencyPeriodRecor
   return right.updatedAt.getTime() - left.updatedAt.getTime()
 }
 
-export function getLatestStateResidencyPeriod(periods: ResidencyPeriodRecord[]) {
+function isDateWithinPeriod(date: Date, period: ResidencyPeriodRecord) {
+  const value = date.getTime()
+
+  return value >= period.startDate.getTime() && value <= period.endDate.getTime()
+}
+
+export function listStateResidencyPeriods(periods: ResidencyPeriodRecord[]) {
   return periods
     .filter(period => period.jurisdiction === 'state' && period.stateCode !== undefined)
-    .sort(comparePeriods)[0]
+    .sort(comparePeriods)
 }
 
-export function getResidencyStateDefaults(
-  periods: ResidencyPeriodRecord[],
-): ResidencyStateDefaults {
-  const latest = getLatestStateResidencyPeriod(periods)
-
-  if (latest?.stateCode === undefined || latest.stateCode.length === 0) {
-    return {}
-  }
-
-  const sourceState = latest.sourceStateCode ?? latest.stateCode
-
-  return {
-    homeState: latest.stateCode,
-    workState: sourceState,
-    sourceState,
-  }
+export function getLatestStateResidencyPeriod(periods: ResidencyPeriodRecord[]) {
+  return listStateResidencyPeriods(periods)[0]
 }
 
-export function getResidencyStateTaxProfile(
+export function getLatestStateTaxProfile(
   periods: ResidencyPeriodRecord[],
 ): ResidencyStateTaxProfile | null {
   const latest = getLatestStateResidencyPeriod(periods)
@@ -78,21 +70,102 @@ export function getResidencyStateTaxProfile(
   }
 }
 
-export function estimateStateTaxLiabilityCents({
+export function getLatestStateTaxProfilesByState(
+  periods: ResidencyPeriodRecord[],
+) {
+  const profiles = new Map<string, ResidencyStateTaxProfile>()
+
+  for (const period of listStateResidencyPeriods(periods)) {
+    if (
+      period.stateCode === undefined
+      || period.stateCode.length === 0
+      || period.stateTaxTreatment === undefined
+      || profiles.has(period.stateCode)
+    ) {
+      continue
+    }
+
+    profiles.set(period.stateCode, {
+      stateCode: period.stateCode,
+      sourceStateCode: period.sourceStateCode,
+      stateTaxTreatment: period.stateTaxTreatment,
+      stateStandardDeductionCents: period.stateStandardDeductionCents,
+      stateFlatRateBasisPoints: period.stateFlatRateBasisPoints,
+      stateCapitalGainsRateBasisPoints: period.stateCapitalGainsRateBasisPoints,
+    })
+  }
+
+  return [...profiles.values()].sort((left, right) => left.stateCode.localeCompare(right.stateCode))
+}
+
+export function getStateCodes(periods: ResidencyPeriodRecord[]) {
+  return [...new Set(
+    listStateResidencyPeriods(periods)
+      .map(period => period.stateCode)
+      .filter((stateCode): stateCode is string => stateCode !== undefined && stateCode.length > 0),
+  )].sort((left, right) => left.localeCompare(right))
+}
+
+export function getResidencyStateDefaults(
+  periods: ResidencyPeriodRecord[],
+): ResidencyStateDefaults {
+  const latest = getLatestStateResidencyPeriod(periods)
+
+  if (latest?.stateCode === undefined || latest.stateCode.length === 0) {
+    return {}
+  }
+
+  const sourceState = latest.sourceStateCode ?? latest.stateCode
+
+  return {
+    homeState: latest.stateCode,
+    workState: sourceState,
+    sourceState,
+  }
+}
+
+export function getActiveResidenceStatePeriod(
+  periods: ResidencyPeriodRecord[],
+  eventDate: Date,
+) {
+  return listStateResidencyPeriods(periods).find(period =>
+    period.status !== 'nonresident'
+    && isDateWithinPeriod(eventDate, period),
+  ) ?? null
+}
+
+export function getActiveResidenceStateCode(
+  periods: ResidencyPeriodRecord[],
+  eventDate: Date,
+) {
+  return getActiveResidenceStatePeriod(periods, eventDate)?.stateCode
+}
+
+export function resolveStateCodeForEvent({
   periods,
+  eventDate,
+  sourceStateCode,
+}: {
+  periods: ResidencyPeriodRecord[]
+  eventDate: Date
+  sourceStateCode?: string
+}) {
+  if (sourceStateCode !== undefined && sourceStateCode.length > 0) {
+    return sourceStateCode
+  }
+
+  return getActiveResidenceStateCode(periods, eventDate)
+}
+
+export function estimateStateTaxLiabilityForProfile({
+  profile,
   taxableIncomeCents,
   preferentialIncomeCents,
 }: {
-  periods: ResidencyPeriodRecord[]
+  profile: ResidencyStateTaxProfile
   taxableIncomeCents: number
   preferentialIncomeCents: number
 }) {
-  const profile = getResidencyStateTaxProfile(periods)
-
-  if (profile === null) {
-    return 0
-  }
-
   const standardDeductionCents = profile.stateStandardDeductionCents ?? 0
   const generalTaxableIncomeCents = Math.max(taxableIncomeCents - standardDeductionCents, 0)
   const preferentialTaxableIncomeCents = Math.max(
@@ -115,4 +188,26 @@ export function estimateStateTaxLiabilityCents({
     case 'graduated':
       return Math.round(generalTaxableIncomeCents * 0.0475)
   }
+}
+
+export function estimateStateTaxLiabilityCents({
+  periods,
+  taxableIncomeCents,
+  preferentialIncomeCents,
+}: {
+  periods: ResidencyPeriodRecord[]
+  taxableIncomeCents: number
+  preferentialIncomeCents: number
+}) {
+  const profile = getLatestStateTaxProfile(periods)
+
+  if (profile === null) {
+    return 0
+  }
+
+  return estimateStateTaxLiabilityForProfile({
+    profile,
+    taxableIncomeCents,
+    preferentialIncomeCents,
+  })
 }

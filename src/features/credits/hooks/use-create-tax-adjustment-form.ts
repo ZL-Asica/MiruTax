@@ -28,6 +28,9 @@ function getDefaultValues(
       amount: (adjustment.amountCents / 100).toFixed(2),
       eventDate: adjustment.eventDate.toISOString().slice(0, 10),
       label: adjustment.label,
+      appliesToFederal: adjustment.appliesToFederal,
+      stateScope: adjustment.stateScope,
+      stateCode: adjustment.stateCode ?? '',
       notes: adjustment.notes ?? '',
     } satisfies TaxAdjustmentFormValues
   }
@@ -37,6 +40,9 @@ function getDefaultValues(
     amount: '',
     eventDate: `${taxYearNumber}-01-01`,
     label: '',
+    appliesToFederal: true,
+    stateScope: 'none',
+    stateCode: '',
     notes: '',
   } satisfies TaxAdjustmentFormValues
 }

@@ -1,39 +1,24 @@
-import type { ProjectionSummary } from '../types'
+import type { ProjectionSummary, StateProjectionSummary } from '../types'
 import type { TaxAdjustmentRecord } from '@/features/credits/types'
 import type { IncomeEventRecord } from '@/features/income/types'
-import type { TaxProfileRecord } from '@/features/profile/types'
+import type { FilingStatus, TaxProfileRecord } from '@/features/profile/types'
 import type { ResidencyPeriodRecord } from '@/features/residency/types'
 import type { TaxPaymentRecord } from '@/features/tax-payments/types'
 
-import { estimateStateTaxLiabilityCents, getResidencyStateTaxProfile } from '@/features/residency/lib/state-context'
+import {
+  calculateFederalOrdinaryIncomeTaxCents,
+  resolveFederalTaxYearConfiguration,
+} from '@/features/projections/lib/federal-tax-config'
+import {
+  estimateStateTaxLiabilityForProfile,
+  getLatestStateTaxProfilesByState,
+  getStateCodes,
+  resolveStateCodeForEvent,
+} from '@/features/residency/lib/state-context'
+import { getStateLabel } from '@/shared/lib/us-state-options'
 
 function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0)
-}
-
-function getFederalRate(profile: TaxProfileRecord | null | undefined) {
-  const filingStatus = profile?.filingStatus ?? 'single'
-  const federalTaxResidence = profile?.federalTaxResidence ?? 'ra'
-
-  const filingStatusBaseRates: Record<string, number> = {
-    'single': 0.17,
-    'married-joint': 0.12,
-    'married-separate': 0.16,
-    'head-of-household': 0.14,
-    'qualifying-surviving-spouse': 0.12,
-  }
-
-  const residenceAdjustments: Record<string, number> = {
-    'nra': 0.03,
-    'ra': 0,
-    'us-citizen': 0.01,
-    'pr-resident': -0.03,
-  }
-
-  return (
-    (filingStatusBaseRates[filingStatus] ?? filingStatusBaseRates.single)
-    + (residenceAdjustments[federalTaxResidence] ?? 0)
-  )
 }
 
 function getPreferentialFederalRate(
@@ -51,26 +36,8 @@ function getPreferentialFederalRate(
   }
 }
 
-export function buildProjectionSummary({
-  profile,
-  residencyPeriods,
-  incomeEvents,
-  taxPayments,
-  taxAdjustments,
-}: {
-  profile: TaxProfileRecord | null | undefined
-  residencyPeriods: ResidencyPeriodRecord[]
-  incomeEvents: IncomeEventRecord[]
-  taxPayments: TaxPaymentRecord[]
-  taxAdjustments: TaxAdjustmentRecord[]
-}): ProjectionSummary {
-  const grossIncomeCents = sum(incomeEvents.map(event => event.amountCents))
-  const taxExemptInterestCents = sum(
-    incomeEvents
-      .filter(event => event.category === 'tax-exempt-interest')
-      .map(event => event.amountCents),
-  )
-  const qualifiedDividendCents = sum(
+function getQualifiedDividendCents(incomeEvents: IncomeEventRecord[]) {
+  return sum(
     incomeEvents.map((event) => {
       if (event.category === 'qualified-dividends') {
         return event.amountCents
@@ -79,11 +46,217 @@ export function buildProjectionSummary({
       return event.qualifiedDividendAmountCents ?? 0
     }),
   )
-  const longTermCapitalGainCents = sum(
+}
+
+function getLongTermCapitalGainCents(incomeEvents: IncomeEventRecord[]) {
+  return sum(
     incomeEvents
       .filter(event => event.category === 'long-term-capital-gains')
       .map(event => event.amountCents),
   )
+}
+
+function getTaxExemptInterestCents(incomeEvents: IncomeEventRecord[]) {
+  return sum(
+    incomeEvents
+      .filter(event => event.category === 'tax-exempt-interest')
+      .map(event => event.amountCents),
+  )
+}
+
+function getStateTargetCodes(
+  adjustment: TaxAdjustmentRecord,
+  residencyPeriods: ResidencyPeriodRecord[],
+) {
+  switch (adjustment.stateScope) {
+    case 'none':
+      return []
+    case 'specific-state':
+      return adjustment.stateCode === undefined ? [] : [adjustment.stateCode]
+    case 'all-residency-states':
+      return getStateCodes(residencyPeriods)
+    case 'residency-state-at-date': {
+      const stateCode = resolveStateCodeForEvent({
+        periods: residencyPeriods,
+        eventDate: adjustment.eventDate,
+      })
+
+      return stateCode === undefined ? [] : [stateCode]
+    }
+  }
+}
+
+interface StateAccumulator {
+  grossIncomeCents: number
+  taxExemptInterestCents: number
+  preferentialIncomeCents: number
+  paymentsCents: number
+  deductionsAndAdjustmentsCents: number
+  creditsCents: number
+}
+
+function createStateAccumulator(): StateAccumulator {
+  return {
+    grossIncomeCents: 0,
+    taxExemptInterestCents: 0,
+    preferentialIncomeCents: 0,
+    paymentsCents: 0,
+    deductionsAndAdjustmentsCents: 0,
+    creditsCents: 0,
+  }
+}
+
+function getOrCreateStateAccumulator(
+  stateAccumulators: Map<string, StateAccumulator>,
+  stateCode: string,
+) {
+  const existing = stateAccumulators.get(stateCode)
+
+  if (existing) {
+    return existing
+  }
+
+  const created = createStateAccumulator()
+  stateAccumulators.set(stateCode, created)
+  return created
+}
+
+function getStateProjectionSummaries({
+  incomeEvents,
+  taxPayments,
+  taxAdjustments,
+  residencyPeriods,
+}: {
+  incomeEvents: IncomeEventRecord[]
+  taxPayments: TaxPaymentRecord[]
+  taxAdjustments: TaxAdjustmentRecord[]
+  residencyPeriods: ResidencyPeriodRecord[]
+}) {
+  const profilesByState = new Map(
+    getLatestStateTaxProfilesByState(residencyPeriods).map(profile => [profile.stateCode, profile]),
+  )
+  const stateAccumulators = new Map<string, StateAccumulator>()
+
+  for (const incomeEvent of incomeEvents) {
+    const stateCode = resolveStateCodeForEvent({
+      periods: residencyPeriods,
+      eventDate: incomeEvent.eventDate,
+      sourceStateCode: incomeEvent.sourceState,
+    })
+
+    if (stateCode === undefined) {
+      continue
+    }
+
+    const accumulator = getOrCreateStateAccumulator(stateAccumulators, stateCode)
+    accumulator.grossIncomeCents += incomeEvent.amountCents
+
+    if (incomeEvent.category === 'tax-exempt-interest') {
+      accumulator.taxExemptInterestCents += incomeEvent.amountCents
+    }
+
+    if (incomeEvent.category === 'qualified-dividends') {
+      accumulator.preferentialIncomeCents += incomeEvent.amountCents
+    }
+
+    if (incomeEvent.category === 'dividends' && incomeEvent.qualifiedDividendAmountCents !== undefined) {
+      accumulator.preferentialIncomeCents += incomeEvent.qualifiedDividendAmountCents
+    }
+
+    if (incomeEvent.category === 'long-term-capital-gains') {
+      accumulator.preferentialIncomeCents += incomeEvent.amountCents
+    }
+
+    accumulator.paymentsCents += incomeEvent.stateWithholdingCents ?? 0
+  }
+
+  for (const taxPayment of taxPayments) {
+    if (taxPayment.jurisdiction !== 'state' || taxPayment.stateCode === undefined) {
+      continue
+    }
+
+    const accumulator = getOrCreateStateAccumulator(stateAccumulators, taxPayment.stateCode)
+    accumulator.paymentsCents += taxPayment.amountCents
+  }
+
+  for (const adjustment of taxAdjustments) {
+    const stateCodes = [...new Set(getStateTargetCodes(adjustment, residencyPeriods))]
+
+    for (const stateCode of stateCodes) {
+      const accumulator = getOrCreateStateAccumulator(stateAccumulators, stateCode)
+
+      if (adjustment.kind === 'deduction' || adjustment.kind === 'adjustment') {
+        accumulator.deductionsAndAdjustmentsCents += adjustment.amountCents
+      }
+
+      if (adjustment.kind === 'credit' || adjustment.kind === 'manual-override') {
+        accumulator.creditsCents += adjustment.amountCents
+      }
+    }
+  }
+
+  const allStateCodes = [...new Set([
+    ...profilesByState.keys(),
+    ...stateAccumulators.keys(),
+  ])].sort((left, right) => left.localeCompare(right))
+
+  return allStateCodes.map((stateCode): StateProjectionSummary => {
+    const profile = profilesByState.get(stateCode)
+    const accumulator = stateAccumulators.get(stateCode) ?? createStateAccumulator()
+    const taxableIncomeCents = Math.max(
+      accumulator.grossIncomeCents
+      - accumulator.taxExemptInterestCents
+      - accumulator.deductionsAndAdjustmentsCents,
+      0,
+    )
+    const preferentialIncomeCents = Math.min(
+      accumulator.preferentialIncomeCents,
+      taxableIncomeCents,
+    )
+    const grossLiabilityCents = profile === undefined
+      ? 0
+      : estimateStateTaxLiabilityForProfile({
+          profile,
+          taxableIncomeCents,
+          preferentialIncomeCents,
+        })
+    const liabilityCents = Math.max(grossLiabilityCents - accumulator.creditsCents, 0)
+
+    return {
+      stateCode,
+      stateLabel: getStateLabel(stateCode) ?? stateCode,
+      liabilityCents,
+      paymentsCents: accumulator.paymentsCents,
+      deductionsAndAdjustmentsCents: accumulator.deductionsAndAdjustmentsCents,
+      creditsCents: accumulator.creditsCents,
+      refundOrDueCents: accumulator.paymentsCents - liabilityCents,
+    }
+  })
+}
+
+export function buildProjectionSummary({
+  taxYearNumber,
+  profile,
+  residencyPeriods,
+  incomeEvents,
+  taxPayments,
+  taxAdjustments,
+}: {
+  taxYearNumber: number
+  profile: TaxProfileRecord | null | undefined
+  residencyPeriods: ResidencyPeriodRecord[]
+  incomeEvents: IncomeEventRecord[]
+  taxPayments: TaxPaymentRecord[]
+  taxAdjustments: TaxAdjustmentRecord[]
+}): ProjectionSummary {
+  const filingStatus: FilingStatus = profile?.filingStatus ?? 'single'
+  const federalTaxYear = resolveFederalTaxYearConfiguration(taxYearNumber)
+  const standardDeductionCents = federalTaxYear.configuration.standardDeductionCents[filingStatus]
+
+  const grossIncomeCents = sum(incomeEvents.map(event => event.amountCents))
+  const taxExemptInterestCents = getTaxExemptInterestCents(incomeEvents)
+  const qualifiedDividendCents = getQualifiedDividendCents(incomeEvents)
+  const longTermCapitalGainCents = getLongTermCapitalGainCents(incomeEvents)
 
   const deductionsAndAdjustmentsCents = sum(
     taxAdjustments
@@ -96,31 +269,46 @@ export function buildProjectionSummary({
       .map(entry => entry.amountCents),
   )
 
-  const taxableIncomeCents = Math.max(
-    grossIncomeCents - taxExemptInterestCents - deductionsAndAdjustmentsCents,
+  const federalDeductionsAndAdjustmentsCents = sum(
+    taxAdjustments
+      .filter(entry =>
+        entry.appliesToFederal
+        && (entry.kind === 'deduction' || entry.kind === 'adjustment'),
+      )
+      .map(entry => entry.amountCents),
+  )
+  const federalCreditsCents = sum(
+    taxAdjustments
+      .filter(entry =>
+        entry.appliesToFederal
+        && (entry.kind === 'credit' || entry.kind === 'manual-override'),
+      )
+      .map(entry => entry.amountCents),
+  )
+
+  const federalTaxableIncomeCents = Math.max(
+    grossIncomeCents
+    - taxExemptInterestCents
+    - federalDeductionsAndAdjustmentsCents
+    - standardDeductionCents,
     0,
   )
   const preferentialIncomeCents = Math.min(
     qualifiedDividendCents + longTermCapitalGainCents,
-    taxableIncomeCents,
+    federalTaxableIncomeCents,
   )
   const ordinaryIncomeCents = Math.max(
-    taxableIncomeCents - preferentialIncomeCents,
+    federalTaxableIncomeCents - preferentialIncomeCents,
     0,
   )
 
-  const projectedFederalLiabilityCents = Math.max(
-    Math.round(ordinaryIncomeCents * getFederalRate(profile))
+  const federalGrossLiabilityCents = Math.max(
+    calculateFederalOrdinaryIncomeTaxCents({
+      filingStatus,
+      taxableOrdinaryIncomeCents: ordinaryIncomeCents,
+      year: federalTaxYear.resolvedYear,
+    })
     + Math.round(preferentialIncomeCents * getPreferentialFederalRate(profile)),
-    0,
-  )
-  const projectedStateLiabilityCents = Math.max(estimateStateTaxLiabilityCents({
-    periods: residencyPeriods,
-    taxableIncomeCents,
-    preferentialIncomeCents,
-  }), 0)
-  const projectedTotalLiabilityCents = Math.max(
-    projectedFederalLiabilityCents + projectedStateLiabilityCents - creditsCents,
     0,
   )
 
@@ -131,16 +319,29 @@ export function buildProjectionSummary({
   ) + sum(
     incomeEvents.map(event => event.federalWithholdingCents ?? 0),
   )
-  const statePaymentsCents = sum(
-    taxPayments
-      .filter(payment => payment.jurisdiction === 'state')
-      .map(payment => payment.amountCents),
-  ) + sum(
-    incomeEvents.map(event => event.stateWithholdingCents ?? 0),
+
+  const federalLiabilityCents = Math.max(
+    federalGrossLiabilityCents - federalCreditsCents,
+    0,
   )
-  const projectedRefundOrDueCents = federalPaymentsCents
-    + statePaymentsCents
-    - projectedTotalLiabilityCents
+
+  const stateSummaries = getStateProjectionSummaries({
+    incomeEvents,
+    residencyPeriods,
+    taxAdjustments,
+    taxPayments,
+  })
+  const projectedStateLiabilityCents = sum(
+    stateSummaries.map(summary => summary.liabilityCents),
+  )
+  const statePaymentsCents = sum(
+    stateSummaries.map(summary => summary.paymentsCents),
+  )
+  const projectedFederalLiabilityCents = federalLiabilityCents
+  const projectedTotalLiabilityCents = projectedFederalLiabilityCents + projectedStateLiabilityCents
+  const projectedRefundOrDueCents = (
+    federalPaymentsCents - federalLiabilityCents
+  ) + sum(stateSummaries.map(summary => summary.refundOrDueCents))
 
   const unsupportedCategories = new Set<string>()
 
@@ -148,24 +349,21 @@ export function buildProjectionSummary({
     unsupportedCategories.add('Visa-driven exempt-individual and treaty logic is not modeled yet.')
   }
 
-  const stateTaxProfile = getResidencyStateTaxProfile(residencyPeriods)
-  const stateAssumption = stateTaxProfile === null
-    ? 'State liability is zero until a state residency row is added.'
-    : stateTaxProfile.stateTaxTreatment === 'graduated'
-      ? 'State liability uses a simplified bracket-style 4.75% placeholder after any state deduction entered on the latest state row.'
-      : stateTaxProfile.stateTaxTreatment === 'flat' || stateTaxProfile.stateTaxTreatment === 'custom'
-        ? `State liability uses the latest state row rate of ${(stateTaxProfile.stateFlatRateBasisPoints ?? 0) / 100}%.`
-        : stateTaxProfile.stateTaxTreatment === 'capital-gains-only'
-          ? `State liability taxes only preferential income at ${(stateTaxProfile.stateCapitalGainsRateBasisPoints ?? 0) / 100}% from the latest state row.`
-          : 'State liability is zero because the latest state row is marked as no-income-tax.'
+  if (federalTaxYear.usedFallback) {
+    unsupportedCategories.add(
+      `Tax year ${taxYearNumber} is using ${federalTaxYear.resolvedYear} federal brackets and standard deductions until exact tables are added.`,
+    )
+  }
 
   const assumptions = [
-    `Federal liability uses a rough effective rate for ${profile?.filingStatus ?? 'single'} / ${profile?.federalTaxResidence ?? 'ra'} assumptions.`,
-    stateAssumption,
-    'Credits and manual overrides change liability dollar-for-dollar.',
+    `Federal liability uses the ${federalTaxYear.resolvedYear} IRS ordinary tax brackets and ${filingStatus.replaceAll('-', ' ')} standard deduction.`,
+    stateSummaries.length === 0
+      ? 'State liability is zero until a state residency row or state payment is added.'
+      : 'State liability is split by state using the latest tax setup saved for each state and event-date sourcing defaults.',
+    'Credits and manual overrides reduce only the jurisdictions selected on each adjustment row.',
     'Tax-exempt interest is excluded from the estimated taxable base.',
-    'Qualified dividends and long-term capital gains use a simplified preferential federal rate.',
-    'Employment entries automatically contribute any tracked federal and state withholding to the refund estimate.',
+    'Qualified dividends and long-term capital gains still use a simplified preferential federal rate.',
+    'Employment entries automatically contribute tracked withholding to the federal and state payment totals.',
   ]
 
   if (!profile?.filingStatus || !profile?.federalTaxResidence) {
@@ -182,6 +380,14 @@ export function buildProjectionSummary({
     projectedStateLiabilityCents,
     projectedTotalLiabilityCents,
     projectedRefundOrDueCents,
+    federalSummary: {
+      liabilityCents: federalLiabilityCents,
+      paymentsCents: federalPaymentsCents,
+      deductionsAndAdjustmentsCents: federalDeductionsAndAdjustmentsCents,
+      creditsCents: federalCreditsCents,
+      refundOrDueCents: federalPaymentsCents - federalLiabilityCents,
+    },
+    stateSummaries,
     unsupportedItems: [...unsupportedCategories],
     assumptions,
   }
