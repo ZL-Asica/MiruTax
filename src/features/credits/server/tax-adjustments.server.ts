@@ -43,6 +43,59 @@ export async function createTaxAdjustment(
   }
 }
 
+export async function updateTaxAdjustment(
+  taxYearId: string,
+  adjustmentId: string,
+  input: CreateTaxAdjustmentInput,
+) {
+  const now = new Date()
+  const existing = await db
+    .select({
+      createdAt: taxAdjustment.createdAt,
+    })
+    .from(taxAdjustment)
+    .where(
+      and(
+        eq(taxAdjustment.taxYearId, taxYearId),
+        eq(taxAdjustment.id, adjustmentId),
+      ),
+    )
+    .limit(1)
+
+  if (existing[0] === undefined) {
+    throw new Error('Tax adjustment not found.')
+  }
+
+  await db
+    .update(taxAdjustment)
+    .set({
+      kind: input.kind,
+      amountCents: input.amountCents,
+      eventDate: input.eventDate,
+      label: input.label,
+      notes: input.notes ?? null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(taxAdjustment.taxYearId, taxYearId),
+        eq(taxAdjustment.id, adjustmentId),
+      ),
+    )
+
+  return {
+    id: adjustmentId,
+    taxYearId,
+    kind: input.kind,
+    amountCents: input.amountCents,
+    eventDate: input.eventDate,
+    label: input.label,
+    notes: input.notes,
+    createdAt: existing[0].createdAt,
+    updatedAt: now,
+  }
+}
+
 export async function deleteTaxAdjustment(
   taxYearId: string,
   adjustmentId: string,

@@ -4,6 +4,8 @@ export interface OptionComboboxOption {
   searchTerms?: string[]
 }
 
+export const optionComboboxEmptyValue = '__OPTION_COMBOBOX_EMPTY__'
+
 export function matchesOptionComboboxQuery(
   option: OptionComboboxOption,
   query: string,

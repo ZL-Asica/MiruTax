@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { stateCodeFieldSchema, taxProfileSchema } from './tax-profile'
+import { stateCodeFieldSchema } from '@/shared/lib/state-input'
+import { taxProfileSchema } from './tax-profile'
 
 describe('taxProfileSchema', () => {
   it('normalizes state names and derives resident status from the substantial presence test', () => {
@@ -13,8 +14,6 @@ describe('taxProfileSchema', () => {
       substantialPresenceDaysCurrentYear: '183',
       substantialPresenceDaysPriorYear: '0',
       substantialPresenceDaysSecondPriorYear: '0',
-      homeState: 'Illinois',
-      workState: 'ga',
     })
 
     expect(result).toEqual({
@@ -27,8 +26,6 @@ describe('taxProfileSchema', () => {
       substantialPresenceDaysCurrentYear: 183,
       substantialPresenceDaysPriorYear: 0,
       substantialPresenceDaysSecondPriorYear: 0,
-      homeState: 'IL',
-      workState: 'GA',
     })
   })
 
@@ -42,13 +39,9 @@ describe('taxProfileSchema', () => {
       substantialPresenceDaysCurrentYear: '0',
       substantialPresenceDaysPriorYear: '0',
       substantialPresenceDaysSecondPriorYear: '0',
-      homeState: '',
-      workState: '  ',
     })
 
     expect(result.visaCategory).toBeUndefined()
-    expect(result.homeState).toBeUndefined()
-    expect(result.workState).toBeUndefined()
   })
 
   it('requires filing status and citizenship status', () => {
@@ -61,8 +54,6 @@ describe('taxProfileSchema', () => {
       substantialPresenceDaysCurrentYear: '0',
       substantialPresenceDaysPriorYear: '0',
       substantialPresenceDaysSecondPriorYear: '0',
-      homeState: '',
-      workState: '',
     })
 
     expect(result.success).toBe(false)

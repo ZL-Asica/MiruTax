@@ -20,8 +20,6 @@ export interface TaxProfileRecord {
   substantialPresenceDaysCurrentYear?: number
   substantialPresenceDaysPriorYear?: number
   substantialPresenceDaysSecondPriorYear?: number
-  homeState?: string
-  workState?: string
   createdAt?: Date
   updatedAt?: Date
 }
@@ -35,6 +33,4 @@ export interface TaxProfileFormValues {
   substantialPresenceDaysCurrentYear: string
   substantialPresenceDaysPriorYear: string
   substantialPresenceDaysSecondPriorYear: string
-  homeState: string
-  workState: string
 }

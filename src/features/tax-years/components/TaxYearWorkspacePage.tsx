@@ -17,6 +17,7 @@ import { TaxProfileCard } from '@/features/profile/components/TaxProfileCard'
 import { ProjectionSummaryCard } from '@/features/projections/components/ProjectionSummaryCard'
 import { buildProjectionSummary } from '@/features/projections/lib/build-projection-summary'
 import { ResidencyTimelineCard } from '@/features/residency/components/ResidencyTimelineCard'
+import { getResidencyStateDefaults } from '@/features/residency/lib/state-context'
 import { getTimelineWarnings } from '@/features/residency/lib/timeline'
 import { TaxPaymentsCard } from '@/features/tax-payments/components/TaxPaymentsCard'
 import { TaxWorkspaceShell } from '@/features/tax-years/components/TaxWorkspaceShell'
@@ -128,10 +129,12 @@ export function TaxYearWorkspacePage({
     taxPayments,
     taxAdjustments,
   })
+  const stateDefaults = getResidencyStateDefaults(residencyPeriods)
   const timelineWarnings = getTimelineWarnings(residencyPeriods)
   const dashboard = buildWorkspaceDashboard({
     filingStatus: taxYear.status,
     profile,
+    stateDefaults,
     incomeCount: incomeEvents.length,
     deductionCount: deductionAdjustments.length,
     creditCount: creditAdjustments.length,
@@ -367,7 +370,7 @@ export function TaxYearWorkspacePage({
         return (
           <div className="space-y-5">
             <SectionHeader
-              description="Store filing status, federal tax identity, visa context, default states, and residency timeline for this filing year."
+              description="Store filing status, federal tax identity, visa context, and the residency timeline that drives state defaults for this filing year."
               title="Personal information"
             />
             <TaxProfileCard
@@ -377,6 +380,9 @@ export function TaxYearWorkspacePage({
             />
             <ResidencyTimelineCard
               onCreated={record => startTransition(() => setResidencyPeriods(current => [...current, record]))}
+              onUpdated={record => startTransition(() => setResidencyPeriods(current =>
+                current.map(currentRecord => currentRecord.id === record.id ? record : currentRecord),
+              ))}
               onDeleted={recordId => startTransition(() => setResidencyPeriods(current => current.filter(record => record.id !== recordId)))}
               periods={residencyPeriods}
               taxYearId={taxYear.id}
@@ -394,8 +400,12 @@ export function TaxYearWorkspacePage({
             <IncomeLedgerCard
               incomeEvents={incomeEvents}
               onCreated={record => startTransition(() => setIncomeEvents(current => [record, ...current]))}
+              onUpdated={record => startTransition(() => setIncomeEvents(current =>
+                current.map(currentRecord => currentRecord.id === record.id ? record : currentRecord),
+              ))}
               onDeleted={recordId => startTransition(() => setIncomeEvents(current => current.filter(record => record.id !== recordId)))}
               profile={profile}
+              residencyPeriods={residencyPeriods}
               taxYearId={taxYear.id}
               taxYearNumber={taxYear.year}
             />
@@ -415,6 +425,9 @@ export function TaxYearWorkspacePage({
               emptyDescription="Add deduction or adjustment entries such as HSA deductions or manual taxable-income corrections."
               emptyTitle="No deduction or adjustment entries yet"
               onCreated={record => startTransition(() => setTaxAdjustments(current => [record, ...current]))}
+              onUpdated={record => startTransition(() => setTaxAdjustments(current =>
+                current.map(currentRecord => currentRecord.id === record.id ? record : currentRecord),
+              ))}
               onDeleted={recordId => startTransition(() => setTaxAdjustments(current => current.filter(record => record.id !== recordId)))}
               submitLabel="Add deduction"
               taxAdjustments={taxAdjustments}
@@ -438,6 +451,9 @@ export function TaxYearWorkspacePage({
               emptyDescription="Add credits or manual overrides when the base estimate needs a direct liability reduction."
               emptyTitle="No credit entries yet"
               onCreated={record => startTransition(() => setTaxAdjustments(current => [record, ...current]))}
+              onUpdated={record => startTransition(() => setTaxAdjustments(current =>
+                current.map(currentRecord => currentRecord.id === record.id ? record : currentRecord),
+              ))}
               onDeleted={recordId => startTransition(() => setTaxAdjustments(current => current.filter(record => record.id !== recordId)))}
               submitLabel="Add credit"
               taxAdjustments={taxAdjustments}
@@ -456,6 +472,9 @@ export function TaxYearWorkspacePage({
             />
             <TaxPaymentsCard
               onCreated={record => startTransition(() => setTaxPayments(current => [record, ...current]))}
+              onUpdated={record => startTransition(() => setTaxPayments(current =>
+                current.map(currentRecord => currentRecord.id === record.id ? record : currentRecord),
+              ))}
               onDeleted={recordId => startTransition(() => setTaxPayments(current => current.filter(record => record.id !== recordId)))}
               taxPayments={taxPayments}
               taxYearId={taxYear.id}

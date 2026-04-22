@@ -20,13 +20,8 @@ import {
   citizenshipStatusOptions,
   federalTaxResidenceOptions,
   filingStatusOptions,
-  stateInputFieldSchema,
   visaCategoryOptions,
 } from '@/features/profile/schemas/tax-profile'
-import {
-  getStateLabel,
-  usStateComboboxOptions,
-} from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import {
@@ -46,7 +41,6 @@ import {
   FieldTitle,
 } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { OptionCombobox } from '@/shared/ui/option-combobox'
 import {
   Select,
   SelectContent,
@@ -130,8 +124,6 @@ export function TaxProfileCard({
     federalTaxResidenceOptions,
     profile?.federalTaxResidence,
   )
-  const homeStateLabel = getStateLabel(profile?.homeState) ?? profile?.homeState
-  const workStateLabel = getStateLabel(profile?.workState) ?? profile?.workState
   const isReady = Boolean(profile?.filingStatus && profile?.federalTaxResidence)
   const substantialPresence = calculateSubstantialPresenceTest({
     daysCurrentYear: profile?.substantialPresenceDaysCurrentYear,
@@ -155,7 +147,7 @@ export function TaxProfileCard({
               Personal information
             </h3>
             <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Keep filing status, residency tests, visa context, and state defaults inside this tax year workspace.
+              Keep filing status, residency tests, and visa context inside this tax year workspace. State residency and sourcing defaults now live on the timeline below.
             </p>
           </div>
 
@@ -204,14 +196,6 @@ export function TaxProfileCard({
           supporting="Nonresident students on F-1 or J-1 default to FICA-exempt payroll treatment."
           value={getVisaContextLabel(profile)}
         />
-        <SummaryRow
-          label="State defaults"
-          supporting="Used as default sourcing and residency context until row-level overrides are added."
-          value={[
-            homeStateLabel !== undefined ? `Home ${homeStateLabel}` : undefined,
-            workStateLabel !== undefined ? `Work ${workStateLabel}` : undefined,
-          ].filter(Boolean).join(' • ') || 'No default states set'}
-        />
       </div>
 
       <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
@@ -219,7 +203,7 @@ export function TaxProfileCard({
           <DialogHeader>
             <DialogTitle>Update personal information</DialogTitle>
             <DialogDescription>
-              These values are saved to the current tax year and drive withholding defaults, residency assumptions, and section summaries.
+              These values are saved to the current tax year and drive federal identity, payroll defaults, and section summaries. State residency defaults are configured on the timeline.
             </DialogDescription>
           </DialogHeader>
 
@@ -538,69 +522,6 @@ export function TaxProfileCard({
                 </form.Field>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <form.Field
-                  name="homeState"
-                  validators={{
-                    onBlur: ({ value }) => {
-                      const result = stateInputFieldSchema.safeParse(value)
-                      return result.success
-                        ? undefined
-                        : result.error.issues[0]?.message
-                    },
-                  }}
-                >
-                  {field => (
-                    <Field data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
-                      <FieldLabel>Home state</FieldLabel>
-                      <OptionCombobox
-                        onChange={(value) => {
-                          field.handleChange(value)
-                          field.handleBlur()
-                        }}
-                        options={usStateComboboxOptions}
-                        placeholder="Search state name or code"
-                        value={field.state.value}
-                      />
-                      <FieldDescription>
-                        Primary resident state for the year.
-                      </FieldDescription>
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-
-                <form.Field
-                  name="workState"
-                  validators={{
-                    onBlur: ({ value }) => {
-                      const result = stateInputFieldSchema.safeParse(value)
-                      return result.success
-                        ? undefined
-                        : result.error.issues[0]?.message
-                    },
-                  }}
-                >
-                  {field => (
-                    <Field data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
-                      <FieldLabel>Work state</FieldLabel>
-                      <OptionCombobox
-                        onChange={(value) => {
-                          field.handleChange(value)
-                          field.handleBlur()
-                        }}
-                        options={usStateComboboxOptions}
-                        placeholder="Search state name or code"
-                        value={field.state.value}
-                      />
-                      <FieldDescription>
-                        Default work-state sourcing for wage entries.
-                      </FieldDescription>
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-              </div>
             </FieldGroup>
 
             {submissionError !== null

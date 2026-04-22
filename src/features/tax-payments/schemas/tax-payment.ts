@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
-import { stateInputFieldSchema } from '@/features/profile/schemas/tax-profile'
 import { residencyJurisdictionValues, taxPaymentTypeValues } from '@/shared/db/schema'
 import { parseDateInput } from '@/shared/lib/date'
 import { parseCurrencyInputToCents } from '@/shared/lib/money'
+import { optionalStateInputFieldSchema } from '@/shared/lib/state-input'
 
 const amountFieldSchema = z
   .string()
@@ -40,7 +40,7 @@ export const createTaxPaymentSchema = z.object({
     .transform(value => (value === undefined || value === '' ? undefined : value)),
 }).superRefine((value, ctx) => {
   if (value.jurisdiction === 'state') {
-    const stateCodeResult = stateInputFieldSchema.safeParse(value.stateCode)
+    const stateCodeResult = optionalStateInputFieldSchema.safeParse(value.stateCode)
 
     if (!stateCodeResult.success || stateCodeResult.data === undefined) {
       ctx.addIssue({
@@ -56,7 +56,7 @@ export const createTaxPaymentSchema = z.object({
   amountCents: value.amount,
   eventDate: value.eventDate,
   stateCode: value.jurisdiction === 'state'
-    ? value.stateCode.trim().toUpperCase()
+    ? optionalStateInputFieldSchema.parse(value.stateCode)
     : undefined,
   label: value.label,
   notes: value.notes,

@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start'
 import {
   LoaderCircle,
   MapPinned,
+  PencilLine,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -14,11 +15,12 @@ import { useCreateResidencyPeriodForm } from '@/features/residency/hooks/use-cre
 import {
   federalResidencyStatusOptions,
   stateResidencyStatusOptions,
+  stateTaxTreatmentOptions,
 } from '@/features/residency/schemas/residency-period'
 import { deleteResidencyPeriodFn } from '@/features/residency/server/delete-residency-period.functions'
 import { confirmDestructiveAction } from '@/shared/lib/confirm'
-import { formatShortDate } from '@/shared/lib/formatters'
-import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
+import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
+import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
 import { DatePicker } from '@/shared/ui/date-picker'
@@ -29,6 +31,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@/shared/ui/field'
+import { Input } from '@/shared/ui/input'
 import { OptionCombobox } from '@/shared/ui/option-combobox'
 import {
   Select,
@@ -44,7 +47,50 @@ interface ResidencyTimelineCardProps {
   taxYearNumber: number
   periods: ResidencyPeriodRecord[]
   onCreated: (record: ResidencyPeriodRecord) => void
+  onUpdated: (record: ResidencyPeriodRecord) => void
   onDeleted: (recordId: string) => void
+}
+
+function getStatusLabel(period: ResidencyPeriodRecord) {
+  const options = period.jurisdiction === 'federal'
+    ? federalResidencyStatusOptions
+    : stateResidencyStatusOptions
+
+  return options.find(option => option.value === period.status)?.label
+    ?? period.status.replaceAll('-', ' ')
+}
+
+function getStateSetupLabel(period: ResidencyPeriodRecord) {
+  if (period.jurisdiction !== 'state') {
+    return 'Federal row'
+  }
+
+  const residenceLabel = getStateLabel(period.stateCode) ?? period.stateCode ?? 'State not set'
+  const sourceLabel = getStateLabel(period.sourceStateCode) ?? period.sourceStateCode
+  const treatmentLabel = stateTaxTreatmentOptions.find(
+    option => option.value === period.stateTaxTreatment,
+  )?.label ?? 'Tax treatment not set'
+  const parts = [residenceLabel]
+
+  if (sourceLabel !== undefined && sourceLabel !== residenceLabel) {
+    parts.push(`Source ${sourceLabel}`)
+  }
+
+  parts.push(treatmentLabel)
+
+  if (period.stateStandardDeductionCents !== undefined) {
+    parts.push(`Deduction ${formatCurrencyFromCents(period.stateStandardDeductionCents)}`)
+  }
+
+  if (period.stateFlatRateBasisPoints !== undefined) {
+    parts.push(`Rate ${(period.stateFlatRateBasisPoints / 100).toFixed(2)}%`)
+  }
+
+  if (period.stateCapitalGainsRateBasisPoints !== undefined) {
+    parts.push(`Gains ${(period.stateCapitalGainsRateBasisPoints / 100).toFixed(2)}%`)
+  }
+
+  return parts.join(' • ')
 }
 
 export function ResidencyTimelineCard({
@@ -52,15 +98,25 @@ export function ResidencyTimelineCard({
   taxYearNumber,
   periods,
   onCreated,
+  onUpdated,
   onDeleted,
 }: ResidencyTimelineCardProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingPeriod, setEditingPeriod] = useState<ResidencyPeriodRecord | null>(null)
   const { form, submissionError } = useCreateResidencyPeriodForm({
+    period: editingPeriod,
     taxYearId,
     taxYearNumber,
-    onCreated: (record) => {
-      onCreated(record)
+    onSaved: (record) => {
+      if (editingPeriod === null) {
+        onCreated(record)
+      }
+      else {
+        onUpdated(record)
+      }
+
       setIsDialogOpen(false)
+      setEditingPeriod(null)
     },
   })
   const deleteResidencyPeriod = useServerFn(deleteResidencyPeriodFn)
@@ -96,6 +152,16 @@ export function ResidencyTimelineCard({
     }
   }
 
+  function handleCreateOpen() {
+    setEditingPeriod(null)
+    setIsDialogOpen(true)
+  }
+
+  function handleEditOpen(period: ResidencyPeriodRecord) {
+    setEditingPeriod(period)
+    setIsDialogOpen(true)
+  }
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -114,7 +180,7 @@ export function ResidencyTimelineCard({
               {' '}
               periods
             </div>
-            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+            <Button onClick={handleCreateOpen} type="button" variant="outline">
               <Plus />
               Add timeline row
             </Button>
@@ -140,10 +206,11 @@ export function ResidencyTimelineCard({
                 <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
                   <tr>
                     <th className="w-28 px-4 py-3 font-medium">Scope</th>
-                    <th className="w-36 px-4 py-3 font-medium">Status</th>
+                    <th className="w-40 px-4 py-3 font-medium">Status</th>
                     <th className="w-52 px-4 py-3 font-medium">Coverage</th>
+                    <th className="w-80 px-4 py-3 font-medium">State setup</th>
                     <th className="px-4 py-3 font-medium">Notes</th>
-                    <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
+                    <th className="w-28 px-4 py-3 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -152,10 +219,10 @@ export function ResidencyTimelineCard({
                       <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
                         {period.jurisdiction === 'federal'
                           ? 'Federal'
-                          : period.stateCode ?? 'State'}
+                          : getStateLabel(period.stateCode) ?? period.stateCode ?? 'State'}
                       </td>
-                      <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
-                        {period.status.replaceAll('-', ' ')}
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                        {getStatusLabel(period)}
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
                         {formatShortDate(period.startDate)}
@@ -164,22 +231,38 @@ export function ResidencyTimelineCard({
                         {' '}
                         {formatShortDate(period.endDate)}
                       </td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        <div className="break-words">
+                          {getStateSetupLabel(period)}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 break-words text-slate-600 dark:text-slate-300">
                         {period.notes ?? '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          aria-label={`Delete residency period starting ${formatShortDate(period.startDate)}`}
-                          disabled={deletingId === period.id}
-                          onClick={() => void handleDelete(period.id)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          {deletingId === period.id
-                            ? <LoaderCircle className="animate-spin" />
-                            : <Trash2 />}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            aria-label={`Edit residency period starting ${formatShortDate(period.startDate)}`}
+                            onClick={() => handleEditOpen(period)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PencilLine />
+                          </Button>
+                          <Button
+                            aria-label={`Delete residency period starting ${formatShortDate(period.startDate)}`}
+                            disabled={deletingId === period.id}
+                            onClick={() => void handleDelete(period.id)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            {deletingId === period.id
+                              ? <LoaderCircle className="animate-spin" />
+                              : <Trash2 />}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -199,12 +282,21 @@ export function ResidencyTimelineCard({
           )
         : null}
 
-      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
-        <DialogContent>
+      <Dialog
+        onOpenChange={(open) => {
+          setIsDialogOpen(open)
+
+          if (!open) {
+            setEditingPeriod(null)
+          }
+        }}
+        open={isDialogOpen}
+      >
+        <DialogContent className="w-[min(52rem,calc(100vw-2rem))]">
           <DialogHeader>
-            <DialogTitle>Add residency timeline row</DialogTitle>
+            <DialogTitle>{editingPeriod ? 'Edit residency timeline row' : 'Add residency timeline row'}</DialogTitle>
             <DialogDescription>
-              Use one row per federal or state status change so the estimate can explain tax identity over the full year.
+              Use one row per federal or state status change. State rows also hold the default residence state, optional source-state override, and manual state tax setup for that span.
             </DialogDescription>
           </DialogHeader>
 
@@ -292,20 +384,138 @@ export function ResidencyTimelineCard({
               <form.Subscribe selector={state => state.values.jurisdiction}>
                 {jurisdiction => jurisdiction === 'state'
                   ? (
-                      <form.Field name="stateCode">
-                        {field => (
-                          <Field>
-                            <FieldLabel>State code</FieldLabel>
-                            <OptionCombobox
-                              onChange={field.handleChange}
-                              options={usStateComboboxOptions}
-                              placeholder="Search a state"
-                              value={field.state.value}
-                            />
-                            <FieldDescription>Two-letter state code.</FieldDescription>
-                          </Field>
-                        )}
-                      </form.Field>
+                      <>
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <form.Field name="stateCode">
+                            {field => (
+                              <Field>
+                                <FieldLabel>Residence state</FieldLabel>
+                                <OptionCombobox
+                                  onChange={field.handleChange}
+                                  options={usStateComboboxOptions}
+                                  placeholder="Search a state"
+                                  value={field.state.value}
+                                />
+                                <FieldDescription>
+                                  This becomes the default resident state for the covered dates.
+                                </FieldDescription>
+                              </Field>
+                            )}
+                          </form.Field>
+
+                          <form.Field name="sourceStateCode">
+                            {field => (
+                              <Field>
+                                <FieldLabel>Source state override</FieldLabel>
+                                <OptionCombobox
+                                  emptyOptionLabel="Same as residence state"
+                                  onChange={field.handleChange}
+                                  options={usStateComboboxOptions}
+                                  placeholder="Search a state"
+                                  value={field.state.value}
+                                />
+                                <FieldDescription>
+                                  Leave empty when wages and other sourced items should default to the same state as residency.
+                                </FieldDescription>
+                              </Field>
+                            )}
+                          </form.Field>
+                        </div>
+
+                        <div className="grid gap-4 md:grid-cols-2">
+                          <form.Field name="stateTaxTreatment">
+                            {field => (
+                              <Field>
+                                <FieldLabel>State tax treatment</FieldLabel>
+                                <Select
+                                  onValueChange={value =>
+                                    field.handleChange(value as typeof field.state.value)}
+                                  value={field.state.value}
+                                >
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Choose the state tax treatment" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {stateTaxTreatmentOptions.map(option => (
+                                      <SelectItem key={option.value} value={option.value}>
+                                        {option.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FieldDescription>
+                                  Choose the closest state tax system so the projection can decide which inputs matter for this row.
+                                </FieldDescription>
+                              </Field>
+                            )}
+                          </form.Field>
+
+                          <form.Field name="stateStandardDeduction">
+                            {field => (
+                              <Field>
+                                <FieldLabel>State standard deduction</FieldLabel>
+                                <Input
+                                  inputMode="decimal"
+                                  onChange={event => field.handleChange(event.target.value)}
+                                  placeholder="0.00"
+                                  value={field.state.value}
+                                />
+                                <FieldDescription>
+                                  Enter the deduction you want this row to apply before estimating state liability.
+                                </FieldDescription>
+                              </Field>
+                            )}
+                          </form.Field>
+                        </div>
+
+                        <form.Subscribe selector={state => state.values.stateTaxTreatment}>
+                          {stateTaxTreatment => (
+                            <div className="grid gap-4 md:grid-cols-2">
+                              {(stateTaxTreatment === 'flat' || stateTaxTreatment === 'custom')
+                                ? (
+                                    <form.Field name="stateFlatRate">
+                                      {field => (
+                                        <Field>
+                                          <FieldLabel>State tax rate (%)</FieldLabel>
+                                          <Input
+                                            inputMode="decimal"
+                                            onChange={event => field.handleChange(event.target.value)}
+                                            placeholder="4.95"
+                                            value={field.state.value}
+                                          />
+                                          <FieldDescription>
+                                            Enter the flat or manually chosen rate as a percent.
+                                          </FieldDescription>
+                                        </Field>
+                                      )}
+                                    </form.Field>
+                                  )
+                                : null}
+
+                              {stateTaxTreatment === 'capital-gains-only'
+                                ? (
+                                    <form.Field name="stateCapitalGainsRate">
+                                      {field => (
+                                        <Field>
+                                          <FieldLabel>Capital gains rate (%)</FieldLabel>
+                                          <Input
+                                            inputMode="decimal"
+                                            onChange={event => field.handleChange(event.target.value)}
+                                            placeholder="7.25"
+                                            value={field.state.value}
+                                          />
+                                          <FieldDescription>
+                                            Enter the rate that applies only to preferential income for this state row.
+                                          </FieldDescription>
+                                        </Field>
+                                      )}
+                                    </form.Field>
+                                  )
+                                : null}
+                            </div>
+                          )}
+                        </form.Subscribe>
+                      </>
                     )
                   : null}
               </form.Subscribe>
@@ -345,8 +555,10 @@ export function ResidencyTimelineCard({
                     )
                   : (
                       <>
-                        <Plus />
-                        Add timeline row
+                        {editingPeriod
+                          ? <PencilLine />
+                          : <Plus />}
+                        {editingPeriod ? 'Save changes' : 'Add timeline row'}
                       </>
                     )}
               </Button>

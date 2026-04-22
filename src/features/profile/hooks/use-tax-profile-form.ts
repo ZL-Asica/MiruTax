@@ -24,8 +24,6 @@ function getDefaultValues(profile: TaxProfileRecord | null | undefined) {
     substantialPresenceDaysCurrentYear: `${profile?.substantialPresenceDaysCurrentYear ?? 0}`,
     substantialPresenceDaysPriorYear: `${profile?.substantialPresenceDaysPriorYear ?? 0}`,
     substantialPresenceDaysSecondPriorYear: `${profile?.substantialPresenceDaysSecondPriorYear ?? 0}`,
-    homeState: profile?.homeState ?? '',
-    workState: profile?.workState ?? '',
   } satisfies TaxProfileFormValues
 }
 

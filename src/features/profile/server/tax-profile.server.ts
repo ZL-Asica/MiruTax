@@ -18,8 +18,6 @@ export async function getTaxProfile(taxYearId: string) {
       substantialPresenceDaysCurrentYear: taxYearProfile.substantialPresenceDaysCurrentYear,
       substantialPresenceDaysPriorYear: taxYearProfile.substantialPresenceDaysPriorYear,
       substantialPresenceDaysSecondPriorYear: taxYearProfile.substantialPresenceDaysSecondPriorYear,
-      homeState: taxYearProfile.homeState,
-      workState: taxYearProfile.workState,
       createdAt: taxYearProfile.createdAt,
       updatedAt: taxYearProfile.updatedAt,
     })
@@ -41,8 +39,6 @@ export async function getTaxProfile(taxYearId: string) {
     substantialPresenceDaysCurrentYear: existing[0].substantialPresenceDaysCurrentYear ?? undefined,
     substantialPresenceDaysPriorYear: existing[0].substantialPresenceDaysPriorYear ?? undefined,
     substantialPresenceDaysSecondPriorYear: existing[0].substantialPresenceDaysSecondPriorYear ?? undefined,
-    homeState: existing[0].homeState ?? undefined,
-    workState: existing[0].workState ?? undefined,
     createdAt: existing[0].createdAt,
     updatedAt: existing[0].updatedAt,
   }
@@ -65,8 +61,6 @@ export async function saveTaxProfile(
     substantialPresenceDaysCurrentYear: input.substantialPresenceDaysCurrentYear,
     substantialPresenceDaysPriorYear: input.substantialPresenceDaysPriorYear,
     substantialPresenceDaysSecondPriorYear: input.substantialPresenceDaysSecondPriorYear,
-    homeState: input.homeState ?? null,
-    workState: input.workState ?? null,
     createdAt: now,
     updatedAt: now,
   }
@@ -86,8 +80,6 @@ export async function saveTaxProfile(
         substantialPresenceDaysCurrentYear: record.substantialPresenceDaysCurrentYear,
         substantialPresenceDaysPriorYear: record.substantialPresenceDaysPriorYear,
         substantialPresenceDaysSecondPriorYear: record.substantialPresenceDaysSecondPriorYear,
-        homeState: record.homeState,
-        workState: record.workState,
         updatedAt: now,
       },
     })

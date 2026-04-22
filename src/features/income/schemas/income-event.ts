@@ -1,12 +1,14 @@
 import type { IncomeCategory, IncomeEntryType, IncomeEventFormValues } from '../types'
 import type { TaxProfileRecord } from '@/features/profile/types'
+import type { ResidencyPeriodRecord } from '@/features/residency/types'
 
 import { z } from 'zod'
 
-import { stateInputFieldSchema } from '@/features/profile/schemas/tax-profile'
+import { getResidencyStateDefaults } from '@/features/residency/lib/state-context'
 import { incomeCategoryValues } from '@/shared/db/schema'
 import { parseDateInput } from '@/shared/lib/date'
 import { parseCurrencyInputToCents } from '@/shared/lib/money'
+import { optionalStateInputFieldSchema } from '@/shared/lib/state-input'
 
 const amountFieldSchema = z
   .string()
@@ -90,7 +92,7 @@ export const incomeEntryFormSchema = z.object({
     .string()
     .trim()
     .transform(value => (value === '' ? undefined : value))
-    .pipe(stateInputFieldSchema.optional()),
+    .pipe(optionalStateInputFieldSchema.optional()),
   taxExemptInterest: z.boolean(),
   qualifiedDividendAmount: optionalAmountFieldSchema,
   federalWithholding: optionalAmountFieldSchema,
@@ -134,7 +136,7 @@ export const createIncomeEventInputSchema = z.object({
   amountCents: z.number().int().positive(),
   eventDate: z.date(),
   acquiredDate: z.date().optional(),
-  sourceState: stateInputFieldSchema.optional(),
+  sourceState: optionalStateInputFieldSchema.optional(),
   qualifiedDividendAmountCents: z.number().int().nonnegative().optional(),
   federalWithholdingCents: z.number().int().nonnegative().optional(),
   stateWithholdingCents: z.number().int().nonnegative().optional(),
@@ -391,19 +393,22 @@ export function getIncomeEntryLabel(record: {
 
 export function getIncomeEntryDefaultValues({
   profile,
+  residencyPeriods,
   taxYearNumber,
 }: {
   profile: TaxProfileRecord | null | undefined
+  residencyPeriods: ResidencyPeriodRecord[]
   taxYearNumber: number
 }): IncomeEventFormValues {
   const isFicaExempt = getDefaultFicaExemption(profile)
+  const stateDefaults = getResidencyStateDefaults(residencyPeriods)
 
   return {
     entryType: 'employment',
     amount: '',
     eventDate: `${taxYearNumber}-01-01`,
     acquiredDate: `${taxYearNumber - 1}-01-01`,
-    sourceState: profile?.workState ?? profile?.homeState ?? '',
+    sourceState: stateDefaults.sourceState ?? '',
     taxExemptInterest: profile?.federalTaxResidence === 'nra',
     qualifiedDividendAmount: '',
     federalWithholding: '',
@@ -415,4 +420,61 @@ export function getIncomeEntryDefaultValues({
     description: '',
     notes: '',
   }
+}
+
+export function getIncomeEntryFormValuesFromRecord(record: {
+  acquiredDate?: Date
+  amountCents: number
+  category: IncomeCategory
+  description?: string
+  eventDate: Date
+  federalWithholdingCents?: number
+  isFicaExempt: boolean
+  medicareTaxCents?: number
+  notes?: string
+  qualifiedDividendAmountCents?: number
+  socialSecurityTaxCents?: number
+  sourceState?: string
+  stateWithholdingCents?: number
+}) {
+  return {
+    entryType: getIncomeEntryTypeForRecord(record),
+    amount: formatMoneyInput(record.amountCents),
+    eventDate: formatDateInput(record.eventDate),
+    acquiredDate: record.acquiredDate === undefined ? '' : formatDateInput(record.acquiredDate),
+    sourceState: record.sourceState ?? '',
+    taxExemptInterest: record.category === 'tax-exempt-interest',
+    qualifiedDividendAmount: record.qualifiedDividendAmountCents === undefined
+      ? ''
+      : formatMoneyInput(record.qualifiedDividendAmountCents),
+    federalWithholding: record.federalWithholdingCents === undefined
+      ? ''
+      : formatMoneyInput(record.federalWithholdingCents),
+    stateWithholding: record.stateWithholdingCents === undefined
+      ? ''
+      : formatMoneyInput(record.stateWithholdingCents),
+    socialSecurityTax: record.socialSecurityTaxCents === undefined
+      ? ''
+      : formatMoneyInput(record.socialSecurityTaxCents),
+    medicareTax: record.medicareTaxCents === undefined
+      ? ''
+      : formatMoneyInput(record.medicareTaxCents),
+    overrideCalculatedTaxes: Boolean(
+      record.federalWithholdingCents !== undefined
+      || record.stateWithholdingCents !== undefined
+      || record.socialSecurityTaxCents !== undefined
+      || record.medicareTaxCents !== undefined,
+    ),
+    isFicaExempt: record.isFicaExempt,
+    description: record.description ?? '',
+    notes: record.notes ?? '',
+  } satisfies IncomeEventFormValues
+}
+
+function formatDateInput(value: Date) {
+  return value.toISOString().slice(0, 10)
+}
+
+function formatMoneyInput(value: number) {
+  return (value / 100).toFixed(2)
 }

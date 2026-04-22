@@ -10,6 +10,7 @@ import {
 } from "@/shared/ui/combobox"
 import {
   matchesOptionComboboxQuery,
+  optionComboboxEmptyValue,
   resolveOptionComboboxOpenChange,
   shouldOpenOptionComboboxFromInputClick,
   type OptionComboboxOption,
@@ -21,6 +22,7 @@ interface OptionComboboxProps {
   onChange: (value: string) => void
   placeholder: string
   disabled?: boolean
+  emptyOptionLabel?: string
 }
 
 export function OptionCombobox({
@@ -29,21 +31,36 @@ export function OptionCombobox({
   onChange,
   placeholder,
   disabled = false,
+  emptyOptionLabel,
 }: OptionComboboxProps) {
   const [open, setOpen] = React.useState(false)
-  const selectedOption = options.find(option => option.value === value) ?? null
+  const resolvedOptions = React.useMemo(() => (
+    emptyOptionLabel === undefined
+      ? options
+      : [
+          {
+            label: emptyOptionLabel,
+            searchTerms: [emptyOptionLabel],
+            value: optionComboboxEmptyValue,
+          },
+          ...options,
+        ]
+  ), [emptyOptionLabel, options])
+  const selectedOption = value.length === 0 && emptyOptionLabel !== undefined
+    ? resolvedOptions[0] ?? null
+    : resolvedOptions.find(option => option.value === value) ?? null
 
   return (
     <Combobox
       autoHighlight
       open={open}
       filter={matchesOptionComboboxQuery}
-      items={options}
+      items={resolvedOptions}
       itemToStringLabel={option => option?.label ?? ''}
       itemToStringValue={option => option?.value ?? ''}
       onOpenChange={nextOpen => setOpen(resolveOptionComboboxOpenChange(disabled, nextOpen))}
       onValueChange={(option) => {
-        onChange(option?.value ?? "")
+        onChange(option?.value === optionComboboxEmptyValue ? "" : option?.value ?? "")
       }}
       value={selectedOption}
     >

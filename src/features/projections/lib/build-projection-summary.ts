@@ -5,6 +5,8 @@ import type { TaxProfileRecord } from '@/features/profile/types'
 import type { ResidencyPeriodRecord } from '@/features/residency/types'
 import type { TaxPaymentRecord } from '@/features/tax-payments/types'
 
+import { estimateStateTaxLiabilityCents, getResidencyStateTaxProfile } from '@/features/residency/lib/state-context'
+
 function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0)
 }
@@ -32,17 +34,6 @@ function getFederalRate(profile: TaxProfileRecord | null | undefined) {
     (filingStatusBaseRates[filingStatus] ?? filingStatusBaseRates.single)
     + (residenceAdjustments[federalTaxResidence] ?? 0)
   )
-}
-
-function getStateRate(
-  residencyPeriods: ResidencyPeriodRecord[],
-  profile: TaxProfileRecord | null | undefined,
-) {
-  const hasStatePresence = residencyPeriods.some(period => period.jurisdiction === 'state')
-    || Boolean(profile?.homeState)
-    || Boolean(profile?.workState)
-
-  return hasStatePresence ? 0.0475 : 0
 }
 
 function getPreferentialFederalRate(
@@ -123,10 +114,11 @@ export function buildProjectionSummary({
     + Math.round(preferentialIncomeCents * getPreferentialFederalRate(profile)),
     0,
   )
-  const projectedStateLiabilityCents = Math.max(
-    Math.round(taxableIncomeCents * getStateRate(residencyPeriods, profile)),
-    0,
-  )
+  const projectedStateLiabilityCents = Math.max(estimateStateTaxLiabilityCents({
+    periods: residencyPeriods,
+    taxableIncomeCents,
+    preferentialIncomeCents,
+  }), 0)
   const projectedTotalLiabilityCents = Math.max(
     projectedFederalLiabilityCents + projectedStateLiabilityCents - creditsCents,
     0,
@@ -156,9 +148,20 @@ export function buildProjectionSummary({
     unsupportedCategories.add('Visa-driven exempt-individual and treaty logic is not modeled yet.')
   }
 
+  const stateTaxProfile = getResidencyStateTaxProfile(residencyPeriods)
+  const stateAssumption = stateTaxProfile === null
+    ? 'State liability is zero until a state residency row is added.'
+    : stateTaxProfile.stateTaxTreatment === 'graduated'
+      ? 'State liability uses a simplified bracket-style 4.75% placeholder after any state deduction entered on the latest state row.'
+      : stateTaxProfile.stateTaxTreatment === 'flat' || stateTaxProfile.stateTaxTreatment === 'custom'
+        ? `State liability uses the latest state row rate of ${(stateTaxProfile.stateFlatRateBasisPoints ?? 0) / 100}%.`
+        : stateTaxProfile.stateTaxTreatment === 'capital-gains-only'
+          ? `State liability taxes only preferential income at ${(stateTaxProfile.stateCapitalGainsRateBasisPoints ?? 0) / 100}% from the latest state row.`
+          : 'State liability is zero because the latest state row is marked as no-income-tax.'
+
   const assumptions = [
     `Federal liability uses a rough effective rate for ${profile?.filingStatus ?? 'single'} / ${profile?.federalTaxResidence ?? 'ra'} assumptions.`,
-    'State liability uses a generic 4.75% placeholder when state presence exists.',
+    stateAssumption,
     'Credits and manual overrides change liability dollar-for-dollar.',
     'Tax-exempt interest is excluded from the estimated taxable base.',
     'Qualified dividends and long-term capital gains use a simplified preferential federal rate.',

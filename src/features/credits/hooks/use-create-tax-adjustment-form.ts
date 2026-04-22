@@ -3,35 +3,57 @@ import type { TaxAdjustmentFormValues, TaxAdjustmentRecord } from '../types'
 import { useForm } from '@tanstack/react-form-start'
 import { useServerFn } from '@tanstack/react-start'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { createTaxAdjustmentFn } from '@/features/credits/server/create-tax-adjustment.functions'
+import { updateTaxAdjustmentFn } from '@/features/credits/server/update-tax-adjustment.functions'
 import { createTaxAdjustmentSchema } from '../schemas/tax-adjustment'
 
 interface UseCreateTaxAdjustmentFormOptions {
   defaultKind?: TaxAdjustmentFormValues['kind']
+  adjustment?: TaxAdjustmentRecord | null
   taxYearId: string
   taxYearNumber: number
-  onCreated: (record: TaxAdjustmentRecord) => void
+  onSaved: (record: TaxAdjustmentRecord) => void
+}
+
+function getDefaultValues(
+  defaultKind: TaxAdjustmentFormValues['kind'],
+  taxYearNumber: number,
+  adjustment?: TaxAdjustmentRecord | null,
+) {
+  if (adjustment) {
+    return {
+      kind: adjustment.kind,
+      amount: (adjustment.amountCents / 100).toFixed(2),
+      eventDate: adjustment.eventDate.toISOString().slice(0, 10),
+      label: adjustment.label,
+      notes: adjustment.notes ?? '',
+    } satisfies TaxAdjustmentFormValues
+  }
+
+  return {
+    kind: defaultKind,
+    amount: '',
+    eventDate: `${taxYearNumber}-01-01`,
+    label: '',
+    notes: '',
+  } satisfies TaxAdjustmentFormValues
 }
 
 export function useCreateTaxAdjustmentForm({
   defaultKind = 'credit',
+  adjustment,
   taxYearId,
   taxYearNumber,
-  onCreated,
+  onSaved,
 }: UseCreateTaxAdjustmentFormOptions) {
   const createTaxAdjustment = useServerFn(createTaxAdjustmentFn)
+  const updateTaxAdjustment = useServerFn(updateTaxAdjustmentFn)
   const [submissionError, setSubmissionError] = useState<string | null>(null)
 
   const form = useForm({
-    defaultValues: {
-      kind: defaultKind,
-      amount: '',
-      eventDate: `${taxYearNumber}-01-01`,
-      label: '',
-      notes: '',
-    },
+    defaultValues: getDefaultValues(defaultKind, taxYearNumber, adjustment),
     onSubmit: async ({ formApi, value }) => {
       setSubmissionError(null)
 
@@ -45,21 +67,23 @@ export function useCreateTaxAdjustmentForm({
       }
 
       try {
-        const created = await createTaxAdjustment({
-          data: {
-            taxYearId,
-            adjustment: value,
-          },
-        })
+        const saved = adjustment
+          ? await updateTaxAdjustment({
+              data: {
+                adjustment: value,
+                adjustmentId: adjustment.id,
+                taxYearId,
+              },
+            })
+          : await createTaxAdjustment({
+              data: {
+                taxYearId,
+                adjustment: value,
+              },
+            })
 
-        onCreated(created)
-        formApi.reset({
-          kind: defaultKind,
-          amount: '',
-          eventDate: `${taxYearNumber}-01-01`,
-          label: '',
-          notes: '',
-        })
+        onSaved(saved)
+        formApi.reset(getDefaultValues(defaultKind, taxYearNumber))
       }
       catch (caughtError) {
         setSubmissionError(
@@ -70,6 +94,10 @@ export function useCreateTaxAdjustmentForm({
       }
     },
   })
+
+  useEffect(() => {
+    form.reset(getDefaultValues(defaultKind, taxYearNumber, adjustment))
+  }, [adjustment, defaultKind, form, taxYearNumber])
 
   return {
     form,

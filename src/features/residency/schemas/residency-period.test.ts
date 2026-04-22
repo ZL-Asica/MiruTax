@@ -8,8 +8,13 @@ describe('createResidencyPeriodSchema', () => {
       jurisdiction: 'state',
       status: 'resident',
       stateCode: 'il',
+      sourceStateCode: '',
       startDate: '2025-01-01',
       endDate: '2025-06-30',
+      stateTaxTreatment: 'flat',
+      stateStandardDeduction: '2500',
+      stateFlatRate: '4.95',
+      stateCapitalGainsRate: '',
       notes: 'Moved after summer.',
     })
 
@@ -17,6 +22,10 @@ describe('createResidencyPeriodSchema', () => {
       jurisdiction: 'state',
       status: 'resident',
       stateCode: 'IL',
+      sourceStateCode: undefined,
+      stateTaxTreatment: 'flat',
+      stateStandardDeductionCents: 2500_00,
+      stateFlatRateBasisPoints: 495,
       notes: 'Moved after summer.',
     })
     expect(result.startDate.toISOString()).toContain('2025-01-01')
@@ -28,8 +37,31 @@ describe('createResidencyPeriodSchema', () => {
       jurisdiction: 'state',
       status: 'resident',
       stateCode: '',
+      sourceStateCode: '',
       startDate: '2025-01-01',
       endDate: '2025-12-31',
+      stateTaxTreatment: 'no-income-tax',
+      stateStandardDeduction: '',
+      stateFlatRate: '',
+      stateCapitalGainsRate: '',
+      notes: '',
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it('requires a rate when the state row uses a flat treatment', () => {
+    const result = createResidencyPeriodSchema.safeParse({
+      jurisdiction: 'state',
+      status: 'resident',
+      stateCode: 'CA',
+      sourceStateCode: '',
+      startDate: '2025-01-01',
+      endDate: '2025-12-31',
+      stateTaxTreatment: 'flat',
+      stateStandardDeduction: '',
+      stateFlatRate: '',
+      stateCapitalGainsRate: '',
       notes: '',
     })
 

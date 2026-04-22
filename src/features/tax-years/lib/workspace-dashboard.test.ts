@@ -16,6 +16,7 @@ describe('workspace dashboard model', () => {
     const result = buildWorkspaceDashboard({
       filingStatus: 'planning',
       profile: null,
+      stateDefaults: {},
       incomeCount: 0,
       deductionCount: 0,
       creditCount: 0,
@@ -54,7 +55,11 @@ describe('workspace dashboard model', () => {
         filingStatus: 'single',
         federalTaxResidence: 'ra',
         visaCategory: 'f1',
+      },
+      stateDefaults: {
         homeState: 'IL',
+        workState: 'IL',
+        sourceState: 'IL',
       },
       incomeCount: 4,
       deductionCount: 1,
@@ -74,7 +79,7 @@ describe('workspace dashboard model', () => {
     })
     expect(result.summary.filingStateLabel).toBe('Needs review')
     expect(result.summary.identitySummary).toBe(
-      'Single • Resident alien • F-1 visa • Home IL',
+      'Single • Resident alien • F-1 visa • Home IL • Work IL',
     )
     expect(result.sections.map(section => [section.id, section.status, section.countLabel])).toEqual([
       ['overview', 'needs-attention', '3/6 workflow sections'],
@@ -95,8 +100,11 @@ describe('workspace dashboard model', () => {
         filingStatus: 'married-joint',
         federalTaxResidence: 'us-citizen',
         visaCategory: 'none',
+      },
+      stateDefaults: {
         homeState: 'GA',
         workState: 'GA',
+        sourceState: 'GA',
       },
       incomeCount: 5,
       deductionCount: 2,

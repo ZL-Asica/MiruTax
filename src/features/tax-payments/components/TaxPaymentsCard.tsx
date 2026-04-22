@@ -4,6 +4,7 @@ import { useServerFn } from '@tanstack/react-start'
 import {
   Landmark,
   LoaderCircle,
+  PencilLine,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -40,6 +41,7 @@ interface TaxPaymentsCardProps {
   taxYearNumber: number
   taxPayments: TaxPaymentRecord[]
   onCreated: (record: TaxPaymentRecord) => void
+  onUpdated: (record: TaxPaymentRecord) => void
   onDeleted: (recordId: string) => void
 }
 
@@ -48,15 +50,25 @@ export function TaxPaymentsCard({
   taxYearNumber,
   taxPayments,
   onCreated,
+  onUpdated,
   onDeleted,
 }: TaxPaymentsCardProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingPayment, setEditingPayment] = useState<TaxPaymentRecord | null>(null)
   const { form, submissionError } = useCreateTaxPaymentForm({
+    payment: editingPayment,
     taxYearId,
     taxYearNumber,
-    onCreated: (record) => {
-      onCreated(record)
+    onSaved: (record) => {
+      if (editingPayment === null) {
+        onCreated(record)
+      }
+      else {
+        onUpdated(record)
+      }
+
       setIsDialogOpen(false)
+      setEditingPayment(null)
     },
   })
   const deleteTaxPayment = useServerFn(deleteTaxPaymentFn)
@@ -92,6 +104,16 @@ export function TaxPaymentsCard({
     }
   }
 
+  function handleCreateOpen() {
+    setEditingPayment(null)
+    setIsDialogOpen(true)
+  }
+
+  function handleEditOpen(payment: TaxPaymentRecord) {
+    setEditingPayment(payment)
+    setIsDialogOpen(true)
+  }
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -110,7 +132,7 @@ export function TaxPaymentsCard({
               {' '}
               payments
             </div>
-            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+            <Button onClick={handleCreateOpen} type="button" variant="outline">
               <Plus />
               Add payment
             </Button>
@@ -173,18 +195,29 @@ export function TaxPaymentsCard({
                           : null}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          aria-label={`Delete tax payment from ${formatShortDate(payment.eventDate)}`}
-                          disabled={deletingId === payment.id}
-                          onClick={() => void handleDelete(payment.id)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          {deletingId === payment.id
-                            ? <LoaderCircle className="animate-spin" />
-                            : <Trash2 />}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            aria-label={`Edit tax payment from ${formatShortDate(payment.eventDate)}`}
+                            onClick={() => handleEditOpen(payment)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PencilLine />
+                          </Button>
+                          <Button
+                            aria-label={`Delete tax payment from ${formatShortDate(payment.eventDate)}`}
+                            disabled={deletingId === payment.id}
+                            onClick={() => void handleDelete(payment.id)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            {deletingId === payment.id
+                              ? <LoaderCircle className="animate-spin" />
+                              : <Trash2 />}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -204,10 +237,19 @@ export function TaxPaymentsCard({
           )
         : null}
 
-      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+      <Dialog
+        onOpenChange={(open) => {
+          setIsDialogOpen(open)
+
+          if (!open) {
+            setEditingPayment(null)
+          }
+        }}
+        open={isDialogOpen}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add tax payment</DialogTitle>
+            <DialogTitle>{editingPayment ? 'Edit tax payment' : 'Add tax payment'}</DialogTitle>
             <DialogDescription>
               Use short labels so the payment register stays readable across narrower screens.
             </DialogDescription>
@@ -361,8 +403,10 @@ export function TaxPaymentsCard({
                     )
                   : (
                       <>
-                        <Plus />
-                        Add payment
+                        {editingPayment
+                          ? <PencilLine />
+                          : <Plus />}
+                        {editingPayment ? 'Save changes' : 'Add payment'}
                       </>
                     )}
               </Button>

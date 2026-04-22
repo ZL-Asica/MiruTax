@@ -5,6 +5,8 @@ import {
   deriveCapitalGainsCategory,
   getDefaultFicaExemption,
   getEmploymentTaxDefaults,
+  getIncomeEntryDefaultValues,
+  getIncomeEntryFormValuesFromRecord,
   getIncomeEventNetAmountCents,
 } from './income-event'
 
@@ -205,5 +207,58 @@ describe('income event helpers', () => {
       socialSecurityTaxCents: 124_00,
       medicareTaxCents: 29_00,
     })).toBe(1_412_00)
+  })
+
+  it('defaults the income source state from the latest residency row', () => {
+    const result = getIncomeEntryDefaultValues({
+      profile: {
+        federalTaxResidence: 'ra',
+        isStudent: true,
+      },
+      residencyPeriods: [
+        {
+          id: 'period-1',
+          taxYearId: 'year-1',
+          jurisdiction: 'state',
+          status: 'resident',
+          stateCode: 'IL',
+          sourceStateCode: 'CA',
+          startDate: new Date('2025-01-01T12:00:00.000Z'),
+          endDate: new Date('2025-12-31T12:00:00.000Z'),
+          createdAt: new Date('2025-01-01T12:00:00.000Z'),
+          updatedAt: new Date('2025-01-01T12:00:00.000Z'),
+        },
+      ],
+      taxYearNumber: 2025,
+    })
+
+    expect(result.sourceState).toBe('CA')
+    expect(result.isFicaExempt).toBe(true)
+  })
+
+  it('hydrates edit-mode form values from an existing income record', () => {
+    const result = getIncomeEntryFormValuesFromRecord({
+      amountCents: 2_000_00,
+      category: 'salary',
+      eventDate: new Date('2025-01-15T12:00:00.000Z'),
+      sourceState: 'IL',
+      federalWithholdingCents: 210_00,
+      stateWithholdingCents: 80_00,
+      socialSecurityTaxCents: 0,
+      medicareTaxCents: 0,
+      isFicaExempt: true,
+      description: 'Payroll',
+      notes: 'Edited entry',
+    })
+
+    expect(result).toMatchObject({
+      entryType: 'employment',
+      amount: '2000.00',
+      sourceState: 'IL',
+      overrideCalculatedTaxes: true,
+      isFicaExempt: true,
+      federalWithholding: '210.00',
+      notes: 'Edited entry',
+    })
   })
 })

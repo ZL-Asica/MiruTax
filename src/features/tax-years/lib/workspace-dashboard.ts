@@ -1,4 +1,5 @@
 import type { TaxProfileRecord } from '@/features/profile/types'
+import type { ResidencyStateDefaults } from '@/features/residency/lib/state-context'
 
 export const workspaceSectionIds = [
   'overview',
@@ -32,6 +33,7 @@ export interface WorkspaceSidebarSection {
 interface BuildWorkspaceDashboardOptions {
   filingStatus: 'planning' | 'active' | 'archived' | 'filed'
   profile: TaxProfileRecord | null | undefined
+  stateDefaults: ResidencyStateDefaults
   incomeCount: number
   deductionCount: number
   creditCount: number
@@ -120,7 +122,10 @@ function getBalanceSummary(
   }
 }
 
-function getIdentitySummary(profile: TaxProfileRecord | null | undefined) {
+function getIdentitySummary(
+  profile: TaxProfileRecord | null | undefined,
+  stateDefaults: ResidencyStateDefaults,
+) {
   const parts = [
     profile?.filingStatus
       ? filingStatusLabels[profile.filingStatus]
@@ -134,12 +139,12 @@ function getIdentitySummary(profile: TaxProfileRecord | null | undefined) {
     parts.push(visaLabels[profile.visaCategory])
   }
 
-  if (profile?.homeState !== undefined && profile.homeState.length > 0) {
-    parts.push(`Home ${profile.homeState}`)
+  if (stateDefaults.homeState !== undefined && stateDefaults.homeState.length > 0) {
+    parts.push(`Home ${stateDefaults.homeState}`)
   }
 
-  if (profile?.workState !== undefined && profile.workState.length > 0) {
-    parts.push(`Work ${profile.workState}`)
+  if (stateDefaults.workState !== undefined && stateDefaults.workState.length > 0) {
+    parts.push(`Work ${stateDefaults.workState}`)
   }
 
   return parts.join(' • ')
@@ -148,6 +153,7 @@ function getIdentitySummary(profile: TaxProfileRecord | null | undefined) {
 export function buildWorkspaceDashboard({
   filingStatus,
   profile,
+  stateDefaults,
   incomeCount,
   deductionCount,
   creditCount,
@@ -162,8 +168,7 @@ export function buildWorkspaceDashboard({
     profile?.filingStatus && profile?.federalTaxResidence,
   )
   const paymentCount = federalPaymentCount + statePaymentCount
-  const residencyReady = residencyCount > 0 || Boolean(profile?.homeState)
-    || Boolean(profile?.workState)
+  const residencyReady = residencyCount > 0
   const reviewReady = profileReady
     && incomeCount > 0
     && timelineWarningCount === 0
@@ -199,7 +204,7 @@ export function buildWorkspaceDashboard({
       id: 'personal-info',
       label: 'Personal info',
       shortLabel: 'Profile',
-      description: 'Filing status, visa, default states, and residency timeline.',
+      description: 'Filing status, visa, and residency timeline defaults.',
       status:
         timelineWarningCount > 0
           ? 'needs-attention'
@@ -328,7 +333,7 @@ export function buildWorkspaceDashboard({
     summary: {
       balanceSummary: getBalanceSummary(projectedRefundOrDueCents),
       filingStateLabel,
-      identitySummary: getIdentitySummary(profile),
+      identitySummary: getIdentitySummary(profile, stateDefaults),
       progressLabel: `${completedSectionCount} of ${totalSectionCount} workflow sections ready`,
     },
     sections,

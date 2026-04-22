@@ -6,25 +6,7 @@ import {
   filingStatusValues,
   visaCategoryValues,
 } from '@/shared/db/schema'
-import { normalizeStateInput } from '@/shared/lib/us-state-options'
 import { deriveFederalTaxResidence } from '../lib/federal-tax-residence'
-
-export const stateCodeFieldSchema = z
-  .string()
-  .trim()
-  .transform(value => normalizeStateInput(value))
-  .refine((value): value is string => value !== undefined, {
-    message: 'Use a U.S. state or territory abbreviation or full name.',
-  })
-
-const optionalStateSchema = z
-  .string()
-  .trim()
-  .transform(value => (value === '' ? undefined : value))
-  .transform(value => (value === undefined ? undefined : normalizeStateInput(value)))
-  .refine(value => value === undefined || typeof value === 'string', {
-    message: 'Use a U.S. state or territory abbreviation or full name.',
-  })
 
 export const filingStatusFieldSchema = z
   .union([z.enum(filingStatusValues), z.literal('')])
@@ -53,8 +35,6 @@ const substantialPresenceDaysFieldSchema = z
     message: 'Use a value between 0 and 366 days.',
   })
 
-export const stateInputFieldSchema = optionalStateSchema
-
 export const taxProfileSchema = z.object({
   filingStatus: filingStatusFieldSchema,
   citizenshipStatus: citizenshipStatusFieldSchema,
@@ -64,8 +44,6 @@ export const taxProfileSchema = z.object({
   substantialPresenceDaysCurrentYear: substantialPresenceDaysFieldSchema,
   substantialPresenceDaysPriorYear: substantialPresenceDaysFieldSchema,
   substantialPresenceDaysSecondPriorYear: substantialPresenceDaysFieldSchema,
-  homeState: stateInputFieldSchema,
-  workState: stateInputFieldSchema,
 }).superRefine((value, ctx) => {
   if (value.filingStatus === undefined) {
     ctx.addIssue({

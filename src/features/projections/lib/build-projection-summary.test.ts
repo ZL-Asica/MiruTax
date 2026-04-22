@@ -8,7 +8,6 @@ describe('buildProjectionSummary', () => {
       profile: {
         filingStatus: 'single',
         federalTaxResidence: 'ra',
-        homeState: 'IL',
       },
       residencyPeriods: [
         {
@@ -17,6 +16,10 @@ describe('buildProjectionSummary', () => {
           jurisdiction: 'state',
           status: 'resident',
           stateCode: 'IL',
+          sourceStateCode: 'IL',
+          stateTaxTreatment: 'flat',
+          stateStandardDeductionCents: 500_00,
+          stateFlatRateBasisPoints: 495,
           startDate: new Date('2025-01-01T12:00:00.000Z'),
           endDate: new Date('2025-12-31T12:00:00.000Z'),
           createdAt: new Date('2025-01-01T12:00:00.000Z'),

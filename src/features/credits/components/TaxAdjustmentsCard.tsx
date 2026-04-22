@@ -3,6 +3,7 @@ import type { TaxAdjustmentFormValues, TaxAdjustmentRecord } from '../types'
 import { useServerFn } from '@tanstack/react-start'
 import {
   LoaderCircle,
+  PencilLine,
   Plus,
   Sparkles,
   Trash2,
@@ -35,6 +36,7 @@ interface TaxAdjustmentsCardProps {
   taxYearNumber: number
   taxAdjustments: TaxAdjustmentRecord[]
   onCreated: (record: TaxAdjustmentRecord) => void
+  onUpdated: (record: TaxAdjustmentRecord) => void
   onDeleted: (recordId: string) => void
   title?: string
   description?: string
@@ -50,6 +52,7 @@ export function TaxAdjustmentsCard({
   taxYearNumber,
   taxAdjustments,
   onCreated,
+  onUpdated,
   onDeleted,
   title = 'Capture deductions, credits, and overrides',
   description = 'Keep adjustments close to the return so the estimate stays explainable and auditable.',
@@ -60,13 +63,22 @@ export function TaxAdjustmentsCard({
   allowedKinds,
 }: TaxAdjustmentsCardProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingAdjustment, setEditingAdjustment] = useState<TaxAdjustmentRecord | null>(null)
   const { form, submissionError } = useCreateTaxAdjustmentForm({
+    adjustment: editingAdjustment,
     defaultKind,
     taxYearId,
     taxYearNumber,
-    onCreated: (record) => {
-      onCreated(record)
+    onSaved: (record) => {
+      if (editingAdjustment === null) {
+        onCreated(record)
+      }
+      else {
+        onUpdated(record)
+      }
+
       setIsDialogOpen(false)
+      setEditingAdjustment(null)
     },
   })
   const deleteTaxAdjustment = useServerFn(deleteTaxAdjustmentFn)
@@ -110,6 +122,16 @@ export function TaxAdjustmentsCard({
     }
   }
 
+  function handleCreateOpen() {
+    setEditingAdjustment(null)
+    setIsDialogOpen(true)
+  }
+
+  function handleEditOpen(adjustment: TaxAdjustmentRecord) {
+    setEditingAdjustment(adjustment)
+    setIsDialogOpen(true)
+  }
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -128,7 +150,7 @@ export function TaxAdjustmentsCard({
               {' '}
               entries
             </div>
-            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+            <Button onClick={handleCreateOpen} type="button" variant="outline">
               <Plus />
               {submitLabel}
             </Button>
@@ -185,18 +207,29 @@ export function TaxAdjustmentsCard({
                           : null}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          aria-label={`Delete adjustment ${adjustment.label}`}
-                          disabled={deletingId === adjustment.id}
-                          onClick={() => void handleDelete(adjustment.id)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          {deletingId === adjustment.id
-                            ? <LoaderCircle className="animate-spin" />
-                            : <Trash2 />}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            aria-label={`Edit adjustment ${adjustment.label}`}
+                            onClick={() => handleEditOpen(adjustment)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PencilLine />
+                          </Button>
+                          <Button
+                            aria-label={`Delete adjustment ${adjustment.label}`}
+                            disabled={deletingId === adjustment.id}
+                            onClick={() => void handleDelete(adjustment.id)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            {deletingId === adjustment.id
+                              ? <LoaderCircle className="animate-spin" />
+                              : <Trash2 />}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -216,10 +249,19 @@ export function TaxAdjustmentsCard({
           )
         : null}
 
-      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+      <Dialog
+        onOpenChange={(open) => {
+          setIsDialogOpen(open)
+
+          if (!open) {
+            setEditingAdjustment(null)
+          }
+        }}
+        open={isDialogOpen}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{submitLabel}</DialogTitle>
+            <DialogTitle>{editingAdjustment ? 'Edit entry' : submitLabel}</DialogTitle>
             <DialogDescription>
               Use concise labels and keep notes short so the entry list stays readable.
             </DialogDescription>
@@ -336,8 +378,10 @@ export function TaxAdjustmentsCard({
                     )
                   : (
                       <>
-                        <Plus />
-                        {submitLabel}
+                        {editingAdjustment
+                          ? <PencilLine />
+                          : <Plus />}
+                        {editingAdjustment ? 'Save changes' : submitLabel}
                       </>
                     )}
               </Button>

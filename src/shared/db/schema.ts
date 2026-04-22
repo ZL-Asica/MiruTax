@@ -155,6 +155,13 @@ export const taxYearProfile = sqliteTable('tax_year_profile', {
 ])
 
 export const residencyJurisdictionValues = ['federal', 'state'] as const
+export const stateTaxTreatmentValues = [
+  'graduated',
+  'flat',
+  'capital-gains-only',
+  'no-income-tax',
+  'custom',
+] as const
 
 export const residencyPeriod = sqliteTable('residency_period', {
   id: text('id').primaryKey(),
@@ -164,8 +171,13 @@ export const residencyPeriod = sqliteTable('residency_period', {
   jurisdiction: text('jurisdiction', { enum: residencyJurisdictionValues }).notNull(),
   status: text('status').notNull(),
   stateCode: text('state_code'),
+  sourceStateCode: text('source_state_code'),
   startDate: integer('start_date', { mode: 'timestamp_ms' }).notNull(),
   endDate: integer('end_date', { mode: 'timestamp_ms' }).notNull(),
+  stateTaxTreatment: text('state_tax_treatment', { enum: stateTaxTreatmentValues }),
+  stateStandardDeductionCents: integer('state_standard_deduction_cents'),
+  stateFlatRateBasisPoints: integer('state_flat_rate_basis_points'),
+  stateCapitalGainsRateBasisPoints: integer('state_capital_gains_rate_basis_points'),
   notes: text('notes'),
   createdAt,
   updatedAt,

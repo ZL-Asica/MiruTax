@@ -1,10 +1,12 @@
 import type { IncomeEventRecord } from '../types'
 import type { TaxProfileRecord } from '@/features/profile/types'
+import type { ResidencyPeriodRecord } from '@/features/residency/types'
 
 import { useServerFn } from '@tanstack/react-start'
 import {
   Calculator,
   LoaderCircle,
+  PencilLine,
   Plus,
   Trash2,
   WalletCards,
@@ -50,8 +52,10 @@ interface IncomeLedgerCardProps {
   taxYearId: string
   taxYearNumber: number
   profile: TaxProfileRecord | null | undefined
+  residencyPeriods: ResidencyPeriodRecord[]
   incomeEvents: IncomeEventRecord[]
   onCreated: (record: IncomeEventRecord) => void
+  onUpdated: (record: IncomeEventRecord) => void
   onDeleted: (recordId: string) => void
 }
 
@@ -102,18 +106,30 @@ export function IncomeLedgerCard({
   taxYearId,
   taxYearNumber,
   profile,
+  residencyPeriods,
   incomeEvents,
   onCreated,
+  onUpdated,
   onDeleted,
 }: IncomeLedgerCardProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [editingEvent, setEditingEvent] = useState<IncomeEventRecord | null>(null)
   const { form, submissionError } = useCreateIncomeEventForm({
+    event: editingEvent,
     profile,
+    residencyPeriods,
     taxYearId,
     taxYearNumber,
-    onCreated: (record) => {
-      onCreated(record)
+    onSaved: (record) => {
+      if (editingEvent === null) {
+        onCreated(record)
+      }
+      else {
+        onUpdated(record)
+      }
+
       setIsDialogOpen(false)
+      setEditingEvent(null)
     },
   })
   const deleteIncomeEvent = useServerFn(deleteIncomeEventFn)
@@ -149,6 +165,16 @@ export function IncomeLedgerCard({
     }
   }
 
+  function handleCreateOpen() {
+    setEditingEvent(null)
+    setIsDialogOpen(true)
+  }
+
+  function handleEditOpen(event: IncomeEventRecord) {
+    setEditingEvent(event)
+    setIsDialogOpen(true)
+  }
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -167,7 +193,7 @@ export function IncomeLedgerCard({
               {' '}
               entries
             </div>
-            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+            <Button onClick={handleCreateOpen} type="button" variant="outline">
               <Plus />
               Add income
             </Button>
@@ -257,18 +283,29 @@ export function IncomeLedgerCard({
                           : null}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          aria-label={`Delete income entry from ${formatShortDate(event.eventDate)}`}
-                          disabled={deletingId === event.id}
-                          onClick={() => void handleDelete(event.id)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          {deletingId === event.id
-                            ? <LoaderCircle className="animate-spin" />
-                            : <Trash2 />}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            aria-label={`Edit income entry from ${formatShortDate(event.eventDate)}`}
+                            onClick={() => handleEditOpen(event)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <PencilLine />
+                          </Button>
+                          <Button
+                            aria-label={`Delete income entry from ${formatShortDate(event.eventDate)}`}
+                            disabled={deletingId === event.id}
+                            onClick={() => void handleDelete(event.id)}
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            {deletingId === event.id
+                              ? <LoaderCircle className="animate-spin" />
+                              : <Trash2 />}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -288,10 +325,19 @@ export function IncomeLedgerCard({
           )
         : null}
 
-      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+      <Dialog
+        onOpenChange={(open) => {
+          setIsDialogOpen(open)
+
+          if (!open) {
+            setEditingEvent(null)
+          }
+        }}
+        open={isDialogOpen}
+      >
         <DialogContent className="w-[min(48rem,calc(100vw-2rem))]">
           <DialogHeader>
-            <DialogTitle>Add income</DialogTitle>
+            <DialogTitle>{editingEvent ? 'Edit income' : 'Add income'}</DialogTitle>
             <DialogDescription>
               The form adapts by income type. Employment rows can auto-calculate withholding, FICA, and Medicare based on the current tax identity.
             </DialogDescription>
@@ -360,6 +406,7 @@ export function IncomeLedgerCard({
                     <Field>
                       <FieldLabel>Source state</FieldLabel>
                       <OptionCombobox
+                        emptyOptionLabel="No source state"
                         onChange={field.handleChange}
                         options={usStateComboboxOptions}
                         placeholder="Search state name or code"
@@ -673,8 +720,10 @@ export function IncomeLedgerCard({
                     )
                   : (
                       <>
-                        <Plus />
-                        Add income
+                        {editingEvent
+                          ? <PencilLine />
+                          : <Plus />}
+                        {editingEvent ? 'Save changes' : 'Add income'}
                       </>
                     )}
               </Button>
