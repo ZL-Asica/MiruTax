@@ -27,7 +27,7 @@ Follow-up after merge:
 
 ## `0.1.0` MVP
 
-Status: current product version in progress
+Status: implemented on `feature/tax-year-workspaces-mvp`, ready for PR after review
 
 Target outcome:
 
@@ -41,9 +41,6 @@ Completed on active feature branches:
   - federal tax residence assumption
   - visa category default
   - default home and work state settings
-
-Remaining features:
-
 - residency timeline
   - federal tax status periods
   - state residency periods
@@ -69,6 +66,12 @@ Remaining features:
 - guardrails
   - disclaimer and non-legal-advice messaging
   - regression tests for timeline merging and projection helpers
+
+Follow-up after merge:
+
+- improve the rough projection rates with a versioned calculation engine
+- add edit/delete flows for year-owned ledger events
+- tighten state-specific sourcing and residency explanations
 
 ## `0.2.0` Residency And State Intelligence
 
