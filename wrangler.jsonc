@@ -21,7 +21,6 @@
       "binding": "DB",
       "database_name": "mirutax",
       "database_id": "3f372c48-846d-41a8-8a17-cdd7007d22b5",
-      "preview_database_id": "mirutax-local",
       "migrations_dir": "drizzle/migrations"
     }
   ],

@@ -1,9 +1,14 @@
 import { z } from 'zod'
 
-const currentYear = new Date().getFullYear()
-
 export const createTaxYearSchema = z.object({
-  year: z.coerce.number().int().min(2000).max(currentYear + 1),
+  year: z.coerce
+    .number()
+    .int()
+    .min(2000)
+    .max(new Date().getFullYear() + 1)
+    .refine(val => val <= new Date().getFullYear() + 1, {
+      message: 'Year cannot be more than next year',
+    }),
   label: z
     .string()
     .trim()
