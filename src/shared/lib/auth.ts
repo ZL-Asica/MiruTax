@@ -3,8 +3,8 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
 import { env } from 'cloudflare:workers'
 
-import { db } from '#/shared/db'
-import * as schema from '#/shared/db/schema'
+import { db } from '@/shared/db'
+import * as schema from '@/shared/db/schema'
 
 export const auth = betterAuth({
   appName: 'MiruTax',

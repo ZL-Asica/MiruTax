@@ -43,6 +43,17 @@ Use this file as the working contract for future Codex runs in this repository. 
 - Remove dead imports or clearly obsolete code when already in scope, but do not turn a focused fix into a repo-wide cleanup.
 - Code only works on the sever side should never be imported into client code. And all server related code should be clearly marked as such and kept in `src/shared/server` or the relevant feature server folder (e.g. `src/features/account/server`).
 
+## UI and UX Expectations
+
+- Prefer shadcn/ui components before building custom primitives.
+- When touching screens or shared controls, improve interaction quality:
+  - add meaningful motion
+  - use loading skeletons for route transitions and async sections
+  - provide clear pending/disabled states for buttons, inputs, and submissions
+- For forms, use TanStack Form and keep validation explicit and close to the owning feature.
+- Avoid oversized feature files. Split hooks, schemas, server functions, and UI composition into smaller focused modules when the feature grows beyond a simple screen.
+- Use Turnstile anywhere bot protection is appropriate, especially on account-creation or other public-facing submission flows. Development and local agent testing may use a documented bypass, but production paths should keep the protection in place.
+
 ## Server, Client, and Secrets
 
 - Be strict about server/client boundaries:
