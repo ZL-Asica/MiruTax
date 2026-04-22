@@ -1,6 +1,11 @@
 import type { CreateTaxYearInput } from '../schemas/tax-year'
 
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
+
+import {
+  applyTaxYearMetrics,
+  createTaxYearWorkspaceRecord,
+} from '@/features/tax-years/lib/tax-year-records'
 import { db } from '@/shared/db'
 
 import {
@@ -11,6 +16,7 @@ import {
   taxYear,
   taxYearProfile,
 } from '@/shared/db/schema'
+import { persistTaxYearWorkspace } from './tax-years.persistence'
 
 export async function listTaxYears(userId: string) {
   const records = await db
@@ -85,30 +91,28 @@ export async function listTaxYears(userId: string) {
       .groupBy(taxAdjustment.taxYearId),
   ])
 
-  const readinessByYear = new Map(
-    profileRows.map(row => [row.taxYearId, row.isReady > 0]),
-  )
-  const residencyCountByYear = new Map(
-    residencyRows.map(row => [row.taxYearId, Number(row.count)]),
-  )
-  const incomeCountByYear = new Map(
-    incomeRows.map(row => [row.taxYearId, Number(row.count)]),
-  )
-  const paymentCountByYear = new Map(
-    paymentRows.map(row => [row.taxYearId, Number(row.count)]),
-  )
-  const adjustmentCountByYear = new Map(
-    adjustmentRows.map(row => [row.taxYearId, Number(row.count)]),
-  )
-
-  return records.map(record => ({
-    ...record,
-    profileReady: readinessByYear.get(record.id) ?? false,
-    residencyCount: residencyCountByYear.get(record.id) ?? 0,
-    incomeCount: incomeCountByYear.get(record.id) ?? 0,
-    paymentCount: paymentCountByYear.get(record.id) ?? 0,
-    adjustmentCount: adjustmentCountByYear.get(record.id) ?? 0,
-  }))
+  return applyTaxYearMetrics(records, {
+    profileRows: profileRows.map(row => ({
+      taxYearId: row.taxYearId,
+      isReady: row.isReady > 0,
+    })),
+    residencyRows: residencyRows.map(row => ({
+      taxYearId: row.taxYearId,
+      count: Number(row.count),
+    })),
+    incomeRows: incomeRows.map(row => ({
+      taxYearId: row.taxYearId,
+      count: Number(row.count),
+    })),
+    paymentRows: paymentRows.map(row => ({
+      taxYearId: row.taxYearId,
+      count: Number(row.count),
+    })),
+    adjustmentRows: adjustmentRows.map(row => ({
+      taxYearId: row.taxYearId,
+      count: Number(row.count),
+    })),
+  })
 }
 
 export async function createTaxYear(userId: string, input: CreateTaxYearInput) {
@@ -140,23 +144,12 @@ export async function createTaxYear(userId: string, input: CreateTaxYearInput) {
     updatedAt: now,
   }
 
-  await db.transaction(async (tx) => {
-    await tx.insert(taxYear).values(record)
-    await tx.insert(taxYearProfile).values({
-      taxYearId: record.id,
-      createdAt: now,
-      updatedAt: now,
-    })
+  await persistTaxYearWorkspace({
+    db: db as Parameters<typeof persistTaxYearWorkspace>[0]['db'],
+    record,
   })
 
-  return {
-    ...record,
-    profileReady: false,
-    residencyCount: 0,
-    incomeCount: 0,
-    paymentCount: 0,
-    adjustmentCount: 0,
-  }
+  return createTaxYearWorkspaceRecord(record)
 }
 
 export async function assertTaxYearAccess(userId: string, taxYearId: string) {

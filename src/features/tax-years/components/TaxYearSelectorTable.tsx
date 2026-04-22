@@ -1,8 +1,9 @@
 import type { TaxYearRecord } from '../types'
 
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, FolderOpen } from 'lucide-react'
+import { ArrowUpRight, FolderOpen, Plus } from 'lucide-react'
 
+import { getTaxYearEntryCount } from '@/features/tax-years/lib/tax-year-records'
 import { formatShortDate } from '@/shared/lib/formatters'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -18,15 +19,6 @@ import {
 interface TaxYearSelectorTableProps {
   taxYears: TaxYearRecord[]
   onCreate: () => void
-}
-
-function getTotalEntries(record: TaxYearRecord) {
-  return (
-    record.residencyCount
-    + record.incomeCount
-    + record.paymentCount
-    + record.adjustmentCount
-  )
 }
 
 export function TaxYearSelectorTable({
@@ -49,7 +41,12 @@ export function TaxYearSelectorTable({
             </CardDescription>
           </div>
 
-          <Button className="rounded-full" onClick={onCreate} type="button">
+          <Button
+            className="rounded-full shadow-sm transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+            onClick={onCreate}
+            type="button"
+          >
+            <Plus data-icon="inline-start" />
             Create tax year
           </Button>
         </div>
@@ -106,7 +103,7 @@ export function TaxYearSelectorTable({
                           </Badge>
                         </td>
                         <td className="px-4 py-4 text-slate-600">
-                          {getTotalEntries(record)}
+                          {getTaxYearEntryCount(record)}
                         </td>
                         <td className="px-4 py-4 text-slate-600">
                           {formatShortDate(record.updatedAt)}

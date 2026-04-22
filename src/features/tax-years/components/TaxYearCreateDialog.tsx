@@ -1,7 +1,9 @@
 import type { TaxYearRecord } from '../types'
 
 import { X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
+import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 import {
   Card,
@@ -23,19 +25,50 @@ export function TaxYearCreateDialog({
   onClose,
   onCreated,
 }: TaxYearCreateDialogProps) {
-  if (!isOpen) {
+  const [isMounted, setIsMounted] = useState(isOpen)
+  const [isVisible, setIsVisible] = useState(false)
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsMounted(true)
+
+      const frame = window.requestAnimationFrame(() => {
+        setIsVisible(true)
+      })
+
+      return () => window.cancelAnimationFrame(frame)
+    }
+
+    setIsVisible(false)
+
+    const timeout = window.setTimeout(() => {
+      setIsMounted(false)
+    }, 180)
+
+    return () => window.clearTimeout(timeout)
+  }, [isOpen])
+
+  if (!isMounted) {
     return null
   }
 
   return (
     <div
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 px-4 py-10 backdrop-blur-sm"
+      className={cn(
+        'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 px-4 py-10 backdrop-blur-sm transition-opacity duration-180 ease-out',
+        isVisible ? 'opacity-100' : 'opacity-0',
+      )}
       onClick={onClose}
       role="dialog"
     >
       <Card
-        className="w-full max-w-xl border-white/70 bg-white/96 shadow-2xl shadow-slate-950/15"
+        className={cn(
+          'w-full max-w-xl border-white/70 bg-white/96 shadow-2xl shadow-slate-950/15 transition-[opacity,transform] duration-220 ease-out',
+          isVisible
+            ? 'translate-y-0 scale-100 opacity-100'
+            : 'translate-y-3 scale-[0.97] opacity-0',
+        )}
         onClick={event => event.stopPropagation()}
       >
         <CardHeader className="gap-3">
@@ -50,6 +83,7 @@ export function TaxYearCreateDialog({
 
             <Button
               aria-label="Close create tax year dialog"
+              className="transition-transform duration-200 hover:scale-105 hover:bg-slate-100"
               onClick={onClose}
               size="icon-sm"
               type="button"
