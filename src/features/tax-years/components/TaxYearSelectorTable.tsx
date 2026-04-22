@@ -1,7 +1,10 @@
+import type { ColumnDef } from '@tanstack/react-table'
 import type { TaxYearRecord } from '../types'
 
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, FolderOpen, Plus } from 'lucide-react'
+
+import { useMemo } from 'react'
 
 import { getTaxYearEntryCount } from '@/features/tax-years/lib/tax-year-records'
 import { formatShortDate } from '@/shared/lib/formatters'
@@ -15,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/ui/card'
+import { DataTable } from '@/shared/ui/data-table'
 
 interface TaxYearSelectorTableProps {
   taxYears: TaxYearRecord[]
@@ -25,6 +29,95 @@ export function TaxYearSelectorTable({
   taxYears,
   onCreate,
 }: TaxYearSelectorTableProps) {
+  const columns = useMemo<ColumnDef<TaxYearRecord>[]>(() => [
+    {
+      accessorKey: 'year',
+      header: 'Tax year',
+      meta: {
+        headerClassName: 'px-4 py-3',
+        cellClassName: 'px-4 py-4',
+      },
+      cell: ({ row }) => (
+        <div className="space-y-1">
+          <p className="font-medium text-slate-900">
+            {row.original.label ?? `${row.original.year} Tax Year`}
+          </p>
+          <p className="text-slate-500">{row.original.year}</p>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3',
+        cellClassName: 'px-4 py-4',
+      },
+      cell: ({ row }) => (
+        <Badge className="rounded-full capitalize" variant="outline">
+          {row.original.status}
+        </Badge>
+      ),
+    },
+    {
+      id: 'profileReady',
+      header: 'Personal info',
+      meta: {
+        headerClassName: 'w-36 px-4 py-3',
+        cellClassName: 'px-4 py-4',
+      },
+      cell: ({ row }) => (
+        <Badge
+          className="rounded-full"
+          variant={row.original.profileReady ? 'secondary' : 'outline'}
+        >
+          {row.original.profileReady ? 'Ready' : 'Needs setup'}
+        </Badge>
+      ),
+    },
+    {
+      id: 'entries',
+      header: 'Entries',
+      meta: {
+        headerClassName: 'w-24 px-4 py-3',
+        cellClassName: 'px-4 py-4 text-slate-600',
+      },
+      cell: ({ row }) => getTaxYearEntryCount(row.original),
+    },
+    {
+      accessorKey: 'updatedAt',
+      header: 'Updated',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3',
+        cellClassName: 'px-4 py-4 text-slate-600',
+      },
+      cell: ({ row }) => formatShortDate(row.original.updatedAt),
+    },
+    {
+      id: 'action',
+      header: 'Action',
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        headerClassName: 'w-28 px-4 py-3 text-right',
+        cellClassName: 'px-4 py-4 text-right',
+      },
+      cell: ({ row }) => (
+        <Button asChild className="rounded-full" size="sm" variant="outline">
+          <Link
+            params={{
+              taxYearId: row.original.id,
+            }}
+            to="/tax-years/$taxYearId"
+          >
+            Open
+            <ArrowUpRight />
+          </Link>
+        </Button>
+      ),
+    },
+  ], [])
+
   return (
     <Card className="border-slate-900/10 bg-white/88 shadow-2xl shadow-slate-950/6">
       <CardHeader className="gap-3">
@@ -66,66 +159,15 @@ export function TaxYearSelectorTable({
               </Alert>
             )
           : (
-              <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-slate-50 text-left text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Tax year</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium">Personal info</th>
-                      <th className="px-4 py-3 font-medium">Entries</th>
-                      <th className="px-4 py-3 font-medium">Updated</th>
-                      <th className="px-4 py-3 font-medium text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {taxYears.map(record => (
-                      <tr className="border-t border-slate-200" key={record.id}>
-                        <td className="px-4 py-4">
-                          <div className="space-y-1">
-                            <p className="font-medium text-slate-900">
-                              {record.label ?? `${record.year} Tax Year`}
-                            </p>
-                            <p className="text-slate-500">{record.year}</p>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4">
-                          <Badge className="rounded-full capitalize" variant="outline">
-                            {record.status}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-4">
-                          <Badge
-                            className="rounded-full"
-                            variant={record.profileReady ? 'secondary' : 'outline'}
-                          >
-                            {record.profileReady ? 'Ready' : 'Needs setup'}
-                          </Badge>
-                        </td>
-                        <td className="px-4 py-4 text-slate-600">
-                          {getTaxYearEntryCount(record)}
-                        </td>
-                        <td className="px-4 py-4 text-slate-600">
-                          {formatShortDate(record.updatedAt)}
-                        </td>
-                        <td className="px-4 py-4 text-right">
-                          <Button asChild className="rounded-full" size="sm" variant="outline">
-                            <Link
-                              params={{
-                                taxYearId: record.id,
-                              }}
-                              to="/tax-years/$taxYearId"
-                            >
-                              Open
-                              <ArrowUpRight />
-                            </Link>
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={columns}
+                contentClassName="rounded-3xl border border-slate-200 bg-white"
+                data={taxYears}
+                emptyMessage="No tax years yet."
+                enablePagination={taxYears.length > 8}
+                initialPageSize={8}
+                tableClassName="min-w-full text-sm"
+              />
             )}
       </CardContent>
     </Card>

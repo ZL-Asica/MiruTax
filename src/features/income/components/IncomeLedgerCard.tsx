@@ -1,3 +1,4 @@
+import type { ColumnDef } from '@tanstack/react-table'
 import type { IncomeEventRecord } from '../types'
 import type { TaxProfileRecord } from '@/features/profile/types'
 import type { ResidencyPeriodRecord } from '@/features/residency/types'
@@ -12,7 +13,7 @@ import {
   WalletCards,
 } from 'lucide-react'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useCreateIncomeEventForm } from '@/features/income/hooks/use-create-income-event-form'
 import {
@@ -29,6 +30,7 @@ import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatter
 import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { DataTable } from '@/shared/ui/data-table'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
@@ -176,6 +178,142 @@ export function IncomeLedgerCard({
     setIsDialogOpen(true)
   }
 
+  const columns = useMemo<ColumnDef<IncomeEventRecord>[]>(() => [
+    {
+      accessorKey: 'eventDate',
+      header: 'Date',
+      meta: {
+        headerClassName: 'w-28 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatShortDate(row.original.eventDate),
+    },
+    {
+      id: 'entry',
+      header: 'Entry',
+      meta: {
+        headerClassName: 'w-44 px-4 py-3',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
+      },
+      cell: ({ row }) => (
+        <div className="font-medium text-slate-950 dark:text-slate-50">
+          <div>{getIncomeEntryLabel(row.original)}</div>
+          {row.original.acquiredDate !== undefined
+            ? (
+                <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  Acquired
+                  {' '}
+                  {formatShortDate(row.original.acquiredDate)}
+                </div>
+              )
+            : null}
+        </div>
+      ),
+    },
+    {
+      id: 'current',
+      header: 'Current',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3',
+        cellClassName: 'px-4 py-3 font-medium text-slate-950 dark:text-slate-50',
+      },
+      cell: ({ row }) => (
+        <>
+          {formatCurrencyFromCents(getIncomeEventNetAmountCents(row.original))}
+          <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            Gross
+            {' '}
+            {formatCurrencyFromCents(row.original.amountCents)}
+          </div>
+          {row.original.qualifiedDividendAmountCents !== undefined && row.original.qualifiedDividendAmountCents > 0
+            ? (
+                <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  Qualified
+                  {' '}
+                  {formatCurrencyFromCents(row.original.qualifiedDividendAmountCents)}
+                </div>
+              )
+            : null}
+        </>
+      ),
+    },
+    {
+      id: 'taxes',
+      header: 'Taxes',
+      meta: {
+        headerClassName: 'w-44 px-4 py-3',
+        cellClassName: 'px-4 py-3 align-top',
+      },
+      cell: ({ row }) => <WithholdingBreakdown event={row.original} />,
+    },
+    {
+      accessorKey: 'sourceState',
+      header: 'State',
+      meta: {
+        headerClassName: 'w-24 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
+      },
+      cell: ({ row }) => row.original.sourceState ?? '—',
+    },
+    {
+      id: 'description',
+      header: 'Description',
+      meta: {
+        headerClassName: 'px-4 py-3',
+        cellClassName: 'px-4 py-3',
+      },
+      cell: ({ row }) => (
+        <>
+          <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+            {row.original.description ?? '—'}
+          </div>
+          {row.original.notes !== undefined && row.original.notes.length > 0
+            ? (
+                <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  {row.original.notes}
+                </div>
+              )
+            : null}
+        </>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        headerClassName: 'w-20 px-4 py-3 text-right whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-right whitespace-nowrap',
+      },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            aria-label={`Edit income entry from ${formatShortDate(row.original.eventDate)}`}
+            onClick={() => handleEditOpen(row.original)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <PencilLine />
+          </Button>
+          <Button
+            aria-label={`Delete income entry from ${formatShortDate(row.original.eventDate)}`}
+            disabled={deletingId === row.original.id}
+            onClick={() => void handleDelete(row.original.id)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            {deletingId === row.original.id
+              ? <LoaderCircle className="animate-spin" />
+              : <Trash2 />}
+          </Button>
+        </div>
+      ),
+    },
+  ], [deletingId])
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -215,104 +353,14 @@ export function IncomeLedgerCard({
             </div>
           )
         : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full table-fixed text-sm">
-                <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                  <tr>
-                    <th className="w-28 px-4 py-3 font-medium">Date</th>
-                    <th className="w-44 px-4 py-3 font-medium">Entry</th>
-                    <th className="w-32 px-4 py-3 font-medium">Current</th>
-                    <th className="w-44 px-4 py-3 font-medium">Taxes</th>
-                    <th className="w-24 px-4 py-3 font-medium">State</th>
-                    <th className="px-4 py-3 font-medium">Description</th>
-                    <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {incomeEvents.map(event => (
-                    <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={event.id}>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        {formatShortDate(event.eventDate)}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                        <div className="font-medium text-slate-950 dark:text-slate-50">
-                          {getIncomeEntryLabel(event)}
-                        </div>
-                        {event.acquiredDate !== undefined
-                          ? (
-                              <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                                Acquired
-                                {' '}
-                                {formatShortDate(event.acquiredDate)}
-                              </div>
-                            )
-                          : null}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
-                        {formatCurrencyFromCents(getIncomeEventNetAmountCents(event))}
-                        <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
-                          Gross
-                          {' '}
-                          {formatCurrencyFromCents(event.amountCents)}
-                        </div>
-                        {event.qualifiedDividendAmountCents !== undefined && event.qualifiedDividendAmountCents > 0
-                          ? (
-                              <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-                                Qualified
-                                {' '}
-                                {formatCurrencyFromCents(event.qualifiedDividendAmountCents)}
-                              </div>
-                            )
-                          : null}
-                      </td>
-                      <td className="px-4 py-3">
-                        <WithholdingBreakdown event={event} />
-                      </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        {event.sourceState ?? '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
-                          {event.description ?? '—'}
-                        </div>
-                        {event.notes !== undefined && event.notes.length > 0
-                          ? (
-                              <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
-                                {event.notes}
-                              </div>
-                            )
-                          : null}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            aria-label={`Edit income entry from ${formatShortDate(event.eventDate)}`}
-                            onClick={() => handleEditOpen(event)}
-                            size="icon-sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            <PencilLine />
-                          </Button>
-                          <Button
-                            aria-label={`Delete income entry from ${formatShortDate(event.eventDate)}`}
-                            disabled={deletingId === event.id}
-                            onClick={() => void handleDelete(event.id)}
-                            size="icon-sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            {deletingId === event.id
-                              ? <LoaderCircle className="animate-spin" />
-                              : <Trash2 />}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={columns}
+              data={incomeEvents}
+              emptyMessage="No income entries yet."
+              enablePagination={incomeEvents.length > 8}
+              initialPageSize={8}
+              tableClassName="min-w-full table-fixed text-sm"
+            />
           )}
 
       {deletionError !== null

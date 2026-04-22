@@ -1,3 +1,4 @@
+import type { ColumnDef } from '@tanstack/react-table'
 import type { TaxAdjustmentFormValues, TaxAdjustmentRecord } from '../types'
 
 import { useServerFn } from '@tanstack/react-start'
@@ -9,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useCreateTaxAdjustmentForm } from '@/features/credits/hooks/use-create-tax-adjustment-form'
 import {
@@ -22,6 +23,7 @@ import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatter
 import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { DataTable } from '@/shared/ui/data-table'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
@@ -158,6 +160,106 @@ export function TaxAdjustmentsCard({
     setIsDialogOpen(true)
   }
 
+  const columns = useMemo<ColumnDef<TaxAdjustmentRecord>[]>(() => [
+    {
+      accessorKey: 'eventDate',
+      header: 'Date',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatShortDate(row.original.eventDate),
+    },
+    {
+      accessorKey: 'kind',
+      header: 'Kind',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3',
+        cellClassName: 'px-4 py-3 capitalize text-slate-700 dark:text-slate-200',
+      },
+      cell: ({ row }) => row.original.kind.replaceAll('-', ' '),
+    },
+    {
+      accessorKey: 'amountCents',
+      header: 'Amount',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 font-medium text-slate-950 dark:text-slate-50 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatCurrencyFromCents(row.original.amountCents),
+    },
+    {
+      id: 'appliesTo',
+      header: 'Applies to',
+      meta: {
+        headerClassName: 'w-52 px-4 py-3',
+        cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300',
+      },
+      cell: ({ row }) => (
+        <div className="break-words">
+          {getAdjustmentScopeLabel(row.original)}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'label',
+      header: 'Label',
+      meta: {
+        headerClassName: 'px-4 py-3',
+        cellClassName: 'px-4 py-3',
+      },
+      cell: ({ row }) => (
+        <>
+          <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+            {row.original.label}
+          </div>
+          {row.original.notes !== undefined && row.original.notes.length > 0
+            ? (
+                <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+                  {row.original.notes}
+                </div>
+              )
+            : null}
+        </>
+      ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        headerClassName: 'w-20 px-4 py-3 text-right whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-right whitespace-nowrap',
+      },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            aria-label={`Edit adjustment ${row.original.label}`}
+            onClick={() => handleEditOpen(row.original)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <PencilLine />
+          </Button>
+          <Button
+            aria-label={`Delete adjustment ${row.original.label}`}
+            disabled={deletingId === row.original.id}
+            onClick={() => void handleDelete(row.original.id)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            {deletingId === row.original.id
+              ? <LoaderCircle className="animate-spin" />
+              : <Trash2 />}
+          </Button>
+        </div>
+      ),
+    },
+  ], [deletingId])
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -197,77 +299,15 @@ export function TaxAdjustmentsCard({
             </div>
           )
         : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full table-fixed text-sm">
-                <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                  <tr>
-                    <th className="w-32 px-4 py-3 font-medium">Date</th>
-                    <th className="w-32 px-4 py-3 font-medium">Kind</th>
-                    <th className="w-32 px-4 py-3 font-medium">Amount</th>
-                    <th className="w-52 px-4 py-3 font-medium">Applies to</th>
-                    <th className="px-4 py-3 font-medium">Label</th>
-                    <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredAdjustments.map(adjustment => (
-                    <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={adjustment.id}>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        {formatShortDate(adjustment.eventDate)}
-                      </td>
-                      <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
-                        {adjustment.kind.replaceAll('-', ' ')}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
-                        {formatCurrencyFromCents(adjustment.amountCents)}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        <div className="break-words">
-                          {getAdjustmentScopeLabel(adjustment)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
-                          {adjustment.label}
-                        </div>
-                        {adjustment.notes !== undefined && adjustment.notes.length > 0
-                          ? (
-                              <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
-                                {adjustment.notes}
-                              </div>
-                            )
-                          : null}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            aria-label={`Edit adjustment ${adjustment.label}`}
-                            onClick={() => handleEditOpen(adjustment)}
-                            size="icon-sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            <PencilLine />
-                          </Button>
-                          <Button
-                            aria-label={`Delete adjustment ${adjustment.label}`}
-                            disabled={deletingId === adjustment.id}
-                            onClick={() => void handleDelete(adjustment.id)}
-                            size="icon-sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            {deletingId === adjustment.id
-                              ? <LoaderCircle className="animate-spin" />
-                              : <Trash2 />}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={columns}
+              data={filteredAdjustments}
+              emptyMessage="No adjustment entries yet."
+              enablePagination={filteredAdjustments.length > 8}
+              initialPageSize={8}
+              rowClassName={() => 'align-top'}
+              tableClassName="min-w-full table-fixed text-sm"
+            />
           )}
 
       {deletionError !== null

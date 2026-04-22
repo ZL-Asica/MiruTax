@@ -1,3 +1,4 @@
+import type { ColumnDef } from '@tanstack/react-table'
 import type { ResidencyPeriodRecord } from '../types'
 
 import { useServerFn } from '@tanstack/react-start'
@@ -9,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useCreateResidencyPeriodForm } from '@/features/residency/hooks/use-create-residency-period-form'
 import {
@@ -23,6 +24,7 @@ import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatter
 import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { DataTable } from '@/shared/ui/data-table'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
@@ -162,6 +164,103 @@ export function ResidencyTimelineCard({
     setIsDialogOpen(true)
   }
 
+  const columns = useMemo<ColumnDef<ResidencyPeriodRecord>[]>(() => [
+    {
+      id: 'scope',
+      header: 'Scope',
+      meta: {
+        headerClassName: 'w-28 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
+      },
+      cell: ({ row }) => row.original.jurisdiction === 'federal'
+        ? 'Federal'
+        : getStateLabel(row.original.stateCode) ?? row.original.stateCode ?? 'State',
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      meta: {
+        headerClassName: 'w-40 px-4 py-3',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
+      },
+      cell: ({ row }) => getStatusLabel(row.original),
+    },
+    {
+      id: 'coverage',
+      header: 'Coverage',
+      meta: {
+        headerClassName: 'w-52 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
+      },
+      cell: ({ row }) => (
+        <>
+          {formatShortDate(row.original.startDate)}
+          {' '}
+          to
+          {' '}
+          {formatShortDate(row.original.endDate)}
+        </>
+      ),
+    },
+    {
+      id: 'stateSetup',
+      header: 'State setup',
+      meta: {
+        headerClassName: 'w-80 px-4 py-3',
+        cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300',
+      },
+      cell: ({ row }) => (
+        <div className="break-words">
+          {getStateSetupLabel(row.original)}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'notes',
+      header: 'Notes',
+      meta: {
+        headerClassName: 'px-4 py-3',
+        cellClassName: 'px-4 py-3 break-words text-slate-600 dark:text-slate-300',
+      },
+      cell: ({ row }) => row.original.notes ?? '—',
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        headerClassName: 'w-28 px-4 py-3 text-right whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-right whitespace-nowrap',
+      },
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            aria-label={`Edit residency period starting ${formatShortDate(row.original.startDate)}`}
+            onClick={() => handleEditOpen(row.original)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            <PencilLine />
+          </Button>
+          <Button
+            aria-label={`Delete residency period starting ${formatShortDate(row.original.startDate)}`}
+            disabled={deletingId === row.original.id}
+            onClick={() => void handleDelete(row.original.id)}
+            size="icon-sm"
+            type="button"
+            variant="ghost"
+          >
+            {deletingId === row.original.id
+              ? <LoaderCircle className="animate-spin" />
+              : <Trash2 />}
+          </Button>
+        </div>
+      ),
+    },
+  ], [deletingId])
+
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
@@ -201,74 +300,15 @@ export function ResidencyTimelineCard({
             </div>
           )
         : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full table-fixed text-sm">
-                <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                  <tr>
-                    <th className="w-28 px-4 py-3 font-medium">Scope</th>
-                    <th className="w-40 px-4 py-3 font-medium">Status</th>
-                    <th className="w-52 px-4 py-3 font-medium">Coverage</th>
-                    <th className="w-80 px-4 py-3 font-medium">State setup</th>
-                    <th className="px-4 py-3 font-medium">Notes</th>
-                    <th className="w-28 px-4 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {periods.map(period => (
-                    <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={period.id}>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                        {period.jurisdiction === 'federal'
-                          ? 'Federal'
-                          : getStateLabel(period.stateCode) ?? period.stateCode ?? 'State'}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                        {getStatusLabel(period)}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        {formatShortDate(period.startDate)}
-                        {' '}
-                        to
-                        {' '}
-                        {formatShortDate(period.endDate)}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                        <div className="break-words">
-                          {getStateSetupLabel(period)}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 break-words text-slate-600 dark:text-slate-300">
-                        {period.notes ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            aria-label={`Edit residency period starting ${formatShortDate(period.startDate)}`}
-                            onClick={() => handleEditOpen(period)}
-                            size="icon-sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            <PencilLine />
-                          </Button>
-                          <Button
-                            aria-label={`Delete residency period starting ${formatShortDate(period.startDate)}`}
-                            disabled={deletingId === period.id}
-                            onClick={() => void handleDelete(period.id)}
-                            size="icon-sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            {deletingId === period.id
-                              ? <LoaderCircle className="animate-spin" />
-                              : <Trash2 />}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              columns={columns}
+              data={periods}
+              emptyMessage="No residency periods yet."
+              enablePagination={periods.length > 8}
+              initialPageSize={8}
+              rowClassName={() => 'align-top'}
+              tableClassName="min-w-full table-fixed text-sm"
+            />
           )}
 
       {deletionError !== null

@@ -1,6 +1,8 @@
+import type { ColumnDef } from '@tanstack/react-table'
 import type {
   JurisdictionProjectionBreakdown,
   ProjectionSummary,
+  StateProjectionSummary,
 } from '../types'
 
 import {
@@ -15,6 +17,7 @@ import { useMemo, useState } from 'react'
 import { formatCurrencyFromCents } from '@/shared/lib/formatters'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { DataTable } from '@/shared/ui/data-table'
 import {
   Dialog,
   DialogContent,
@@ -51,8 +54,10 @@ function getBreakdownRows(breakdown: JurisdictionProjectionBreakdown) {
     { label: 'Credits and overrides', valueCents: -breakdown.creditsCents },
     { label: 'Payments already tracked', valueCents: breakdown.paymentsCents },
     { label: getResultLabel(breakdown.refundOrDueCents), valueCents: breakdown.refundOrDueCents },
-  ] as const
+  ]
 }
+
+type BreakdownRow = ReturnType<typeof getBreakdownRows>[number]
 
 function BreakdownDialog({
   breakdown,
@@ -72,6 +77,27 @@ function BreakdownDialog({
   }
 
   const rows = getBreakdownRows(breakdown)
+  const columns: ColumnDef<BreakdownRow>[] = [
+    {
+      accessorKey: 'label',
+      header: 'Line item',
+      enableSorting: false,
+      meta: {
+        headerClassName: 'px-4 py-3',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
+      },
+    },
+    {
+      accessorKey: 'valueCents',
+      header: 'Amount',
+      enableSorting: false,
+      meta: {
+        headerClassName: 'w-40 px-4 py-3 text-right whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-right font-medium text-slate-950 dark:text-slate-50 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatCurrencyFromCents(row.original.valueCents),
+    },
+  ]
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
@@ -100,28 +126,14 @@ function BreakdownDialog({
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
-          <table className="min-w-full table-fixed text-sm">
-            <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-              <tr>
-                <th className="px-4 py-3 font-medium">Line item</th>
-                <th className="w-40 px-4 py-3 text-right font-medium">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(row => (
-                <tr className="border-t border-slate-200 dark:border-slate-800" key={row.label}>
-                  <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                    {row.label}
-                  </td>
-                  <td className="px-4 py-3 text-right font-medium text-slate-950 dark:text-slate-50">
-                    {formatCurrencyFromCents(row.valueCents)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          contentClassName="rounded-xl border border-slate-200 dark:border-slate-800"
+          data={rows}
+          emptyMessage="No calculation rows."
+          enablePagination={false}
+          tableClassName="min-w-full table-fixed text-sm"
+        />
 
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-900/50">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
@@ -143,6 +155,76 @@ export function ProjectionSummaryCard({
   timelineWarnings,
 }: ProjectionSummaryCardProps) {
   const [dialogState, setDialogState] = useState<BreakdownDialogState | null>(null)
+  const stateSummaryColumns = useMemo<ColumnDef<StateProjectionSummary>[]>(() => [
+    {
+      accessorKey: 'stateLabel',
+      header: 'State',
+      meta: {
+        headerClassName: 'w-40 px-4 py-3',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
+      },
+      cell: ({ row }) => (
+        <>
+          <div className="font-medium text-slate-950 dark:text-slate-50">
+            {row.original.stateLabel}
+          </div>
+          <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+            {row.original.stateCode}
+          </div>
+        </>
+      ),
+    },
+    {
+      accessorKey: 'liabilityCents',
+      header: 'Liability',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatCurrencyFromCents(row.original.liabilityCents),
+    },
+    {
+      accessorKey: 'paymentsCents',
+      header: 'Payments',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatCurrencyFromCents(row.original.paymentsCents),
+    },
+    {
+      accessorKey: 'refundOrDueCents',
+      header: 'Result',
+      meta: {
+        headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
+        cellClassName: 'px-4 py-3 font-medium text-slate-950 dark:text-slate-50 whitespace-nowrap',
+      },
+      cell: ({ row }) => formatCurrencyFromCents(row.original.refundOrDueCents),
+    },
+    {
+      id: 'details',
+      header: 'Details',
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        headerClassName: 'w-28 px-4 py-3 text-right whitespace-nowrap',
+        cellClassName: 'px-4 py-3 text-right whitespace-nowrap',
+      },
+      cell: ({ row }) => (
+        <Button
+          onClick={() => setDialogState({
+            jurisdiction: 'state',
+            stateCode: row.original.stateCode,
+          })}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          Details
+        </Button>
+      ),
+    },
+  ], [])
   const selectedStateBreakdown = useMemo(
     () => dialogState?.jurisdiction === 'state'
       ? projection.stateSummaries.find(summary => summary.stateCode === dialogState.stateCode) ?? null
@@ -228,55 +310,14 @@ export function ProjectionSummaryCard({
       {projection.stateSummaries.length > 0
         ? (
             <div className="px-5 pb-5">
-              <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
-                <table className="min-w-full table-fixed text-sm">
-                  <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                    <tr>
-                      <th className="w-40 px-4 py-3 font-medium">State</th>
-                      <th className="w-32 px-4 py-3 font-medium">Liability</th>
-                      <th className="w-32 px-4 py-3 font-medium">Payments</th>
-                      <th className="w-32 px-4 py-3 font-medium">Result</th>
-                      <th className="w-28 px-4 py-3 text-right font-medium">Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {projection.stateSummaries.map(summary => (
-                      <tr className="border-t border-slate-200 dark:border-slate-800" key={summary.stateCode}>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                          <div className="font-medium text-slate-950 dark:text-slate-50">
-                            {summary.stateLabel}
-                          </div>
-                          <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
-                            {summary.stateCode}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                          {formatCurrencyFromCents(summary.liabilityCents)}
-                        </td>
-                        <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                          {formatCurrencyFromCents(summary.paymentsCents)}
-                        </td>
-                        <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
-                          {formatCurrencyFromCents(summary.refundOrDueCents)}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Button
-                            onClick={() => setDialogState({
-                              jurisdiction: 'state',
-                              stateCode: summary.stateCode,
-                            })}
-                            size="sm"
-                            type="button"
-                            variant="ghost"
-                          >
-                            Details
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={stateSummaryColumns}
+                contentClassName="rounded-xl border border-slate-200 dark:border-slate-800"
+                data={projection.stateSummaries}
+                emptyMessage="No state estimates yet."
+                enablePagination={false}
+                tableClassName="min-w-full table-fixed text-sm"
+              />
             </div>
           )
         : null}
