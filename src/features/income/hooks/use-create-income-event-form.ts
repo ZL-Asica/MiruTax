@@ -1,4 +1,5 @@
-import type { IncomeEventFormValues, IncomeEventRecord } from '../types'
+import type { IncomeEventRecord } from '../types'
+import type { TaxProfileRecord } from '@/features/profile/types'
 
 import { useForm } from '@tanstack/react-form-start'
 import { useServerFn } from '@tanstack/react-start'
@@ -6,15 +7,21 @@ import { useServerFn } from '@tanstack/react-start'
 import { useState } from 'react'
 
 import { createIncomeEventFn } from '@/features/income/server/create-income-event.functions'
-import { createIncomeEventSchema } from '../schemas/income-event'
+import {
+  buildCreateIncomeEventInput,
+  getIncomeEntryDefaultValues,
+  incomeEntryFormSchema,
+} from '../schemas/income-event'
 
 interface UseCreateIncomeEventFormOptions {
+  profile: TaxProfileRecord | null | undefined
   taxYearId: string
   taxYearNumber: number
   onCreated: (record: IncomeEventRecord) => void
 }
 
 export function useCreateIncomeEventForm({
+  profile,
   taxYearId,
   taxYearNumber,
   onCreated,
@@ -23,18 +30,14 @@ export function useCreateIncomeEventForm({
   const [submissionError, setSubmissionError] = useState<string | null>(null)
 
   const form = useForm({
-    defaultValues: {
-      category: 'salary' as IncomeEventFormValues['category'],
-      amount: '',
-      eventDate: `${taxYearNumber}-01-01`,
-      sourceState: '',
-      description: '',
-      notes: '',
-    },
+    defaultValues: getIncomeEntryDefaultValues({
+      profile,
+      taxYearNumber,
+    }),
     onSubmit: async ({ formApi, value }) => {
       setSubmissionError(null)
 
-      const parsed = createIncomeEventSchema.safeParse(value)
+      const parsed = incomeEntryFormSchema.safeParse(value)
 
       if (!parsed.success) {
         setSubmissionError(
@@ -47,12 +50,18 @@ export function useCreateIncomeEventForm({
         const created = await createIncomeEvent({
           data: {
             taxYearId,
-            event: value,
+            event: buildCreateIncomeEventInput({
+              profile,
+              values: parsed.data,
+            }),
           },
         })
 
         onCreated(created)
-        formApi.reset()
+        formApi.reset(getIncomeEntryDefaultValues({
+          profile,
+          taxYearNumber,
+        }))
       }
       catch (caughtError) {
         setSubmissionError(

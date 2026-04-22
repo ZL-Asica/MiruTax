@@ -1,19 +1,34 @@
 import type { TaxAdjustmentFormValues, TaxAdjustmentRecord } from '../types'
 
 import { useServerFn } from '@tanstack/react-start'
-import { LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react'
+import {
+  LoaderCircle,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
 
 import { useState } from 'react'
 
 import { useCreateTaxAdjustmentForm } from '@/features/credits/hooks/use-create-tax-adjustment-form'
 import { taxAdjustmentKindOptions } from '@/features/credits/schemas/tax-adjustment'
 import { deleteTaxAdjustmentFn } from '@/features/credits/server/delete-tax-adjustment.functions'
+import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { DatePicker } from '@/shared/ui/date-picker'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { Select } from '@/shared/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select'
+import { Textarea } from '@/shared/ui/textarea'
 
 interface TaxAdjustmentsCardProps {
   taxYearId: string
@@ -44,11 +59,15 @@ export function TaxAdjustmentsCard({
   defaultKind = 'credit',
   allowedKinds,
 }: TaxAdjustmentsCardProps) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const { form, submissionError } = useCreateTaxAdjustmentForm({
     defaultKind,
     taxYearId,
     taxYearNumber,
-    onCreated,
+    onCreated: (record) => {
+      onCreated(record)
+      setIsDialogOpen(false)
+    },
   })
   const deleteTaxAdjustment = useServerFn(deleteTaxAdjustmentFn)
   const [deletingId, setDeletingId] = useState<string | null>(null)
@@ -63,7 +82,7 @@ export function TaxAdjustmentsCard({
   const shouldShowKindField = kindOptions.length > 1
 
   async function handleDelete(adjustmentId: string) {
-    if (!window.confirm('Delete this tax adjustment entry?')) {
+    if (!confirmDestructiveAction('Delete this tax adjustment entry?')) {
       return
     }
 
@@ -103,101 +122,108 @@ export function TaxAdjustmentsCard({
               {description}
             </p>
           </div>
-          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-            {filteredAdjustments.length}
-            {' '}
-            entries
+          <div className="flex items-center gap-2">
+            <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              {filteredAdjustments.length}
+              {' '}
+              entries
+            </div>
+            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+              <Plus />
+              {submitLabel}
+            </Button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_23rem]">
-        <div className="min-w-0 border-b border-slate-200 xl:border-r xl:border-b-0 dark:border-slate-800">
-          <div className="border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              Existing entries
-            </p>
-          </div>
+      {filteredAdjustments.length === 0
+        ? (
+            <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
+              <Sparkles className="size-5 text-slate-400 dark:text-slate-500" />
+              <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
+                {emptyTitle}
+              </p>
+              <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
+                {emptyDescription}
+              </p>
+            </div>
+          )
+        : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full table-fixed text-sm">
+                <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
+                  <tr>
+                    <th className="w-32 px-4 py-3 font-medium">Date</th>
+                    <th className="w-32 px-4 py-3 font-medium">Kind</th>
+                    <th className="w-32 px-4 py-3 font-medium">Amount</th>
+                    <th className="px-4 py-3 font-medium">Label</th>
+                    <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAdjustments.map(adjustment => (
+                    <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={adjustment.id}>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {formatShortDate(adjustment.eventDate)}
+                      </td>
+                      <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
+                        {adjustment.kind.replaceAll('-', ' ')}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
+                        {formatCurrencyFromCents(adjustment.amountCents)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+                          {adjustment.label}
+                        </div>
+                        {adjustment.notes !== undefined && adjustment.notes.length > 0
+                          ? (
+                              <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+                                {adjustment.notes}
+                              </div>
+                            )
+                          : null}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          aria-label={`Delete adjustment ${adjustment.label}`}
+                          disabled={deletingId === adjustment.id}
+                          onClick={() => void handleDelete(adjustment.id)}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          {deletingId === adjustment.id
+                            ? <LoaderCircle className="animate-spin" />
+                            : <Trash2 />}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-          {filteredAdjustments.length === 0
-            ? (
-                <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
-                  <Sparkles className="size-5 text-slate-400 dark:text-slate-500" />
-                  <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
-                    {emptyTitle}
-                  </p>
-                  <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    {emptyDescription}
-                  </p>
-                </div>
-              )
-            : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full table-fixed text-sm">
-                    <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                      <tr>
-                        <th className="w-32 px-4 py-3 font-medium">Date</th>
-                        <th className="w-32 px-4 py-3 font-medium">Kind</th>
-                        <th className="w-32 px-4 py-3 font-medium">Amount</th>
-                        <th className="px-4 py-3 font-medium">Label</th>
-                        <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredAdjustments.map(adjustment => (
-                        <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={adjustment.id}>
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                            {formatShortDate(adjustment.eventDate)}
-                          </td>
-                          <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
-                            {adjustment.kind.replaceAll('-', ' ')}
-                          </td>
-                          <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
-                            {formatCurrencyFromCents(adjustment.amountCents)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
-                              {adjustment.label}
-                            </div>
-                            {adjustment.notes
-                              ? (
-                                  <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
-                                    {adjustment.notes}
-                                  </div>
-                                )
-                              : null}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Button
-                              aria-label={`Delete adjustment ${adjustment.label}`}
-                              disabled={deletingId === adjustment.id}
-                              onClick={() => void handleDelete(adjustment.id)}
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                            >
-                              {deletingId === adjustment.id
-                                ? <LoaderCircle className="animate-spin" />
-                                : <Trash2 />}
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-        </div>
+      {deletionError !== null
+        ? (
+            <div className="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+              <Alert variant="destructive">
+                <AlertTitle>Could not delete adjustment</AlertTitle>
+                <AlertDescription>{deletionError}</AlertDescription>
+              </Alert>
+            </div>
+          )
+        : null}
 
-        <div className="bg-slate-50/70 px-5 py-5 dark:bg-slate-900/40">
-          <div className="mb-4">
-            <h4 className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-              Add entry
-            </h4>
-            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Use concise labels and keep notes short so rows stay readable.
-            </p>
-          </div>
+      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{submitLabel}</DialogTitle>
+            <DialogDescription>
+              Use concise labels and keep notes short so the entry list stays readable.
+            </DialogDescription>
+          </DialogHeader>
 
           <form
             className="space-y-4"
@@ -213,17 +239,22 @@ export function TaxAdjustmentsCard({
                     <form.Field name="kind">
                       {field => (
                         <Field>
-                          <FieldLabel htmlFor="adjustment-kind">Kind</FieldLabel>
+                          <FieldLabel>Kind</FieldLabel>
                           <Select
-                            id="adjustment-kind"
-                            onChange={event => field.handleChange(event.target.value as TaxAdjustmentRecord['kind'])}
+                            onValueChange={value =>
+                              field.handleChange(value as TaxAdjustmentRecord['kind'])}
                             value={field.state.value}
                           >
-                            {kindOptions.map(option => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
+                            <SelectTrigger>
+                              <SelectValue placeholder="Choose an entry type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {kindOptions.map(option => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
                           </Select>
                         </Field>
                       )}
@@ -234,9 +265,8 @@ export function TaxAdjustmentsCard({
               <form.Field name="amount">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="adjustment-amount">Amount</FieldLabel>
+                    <FieldLabel>Amount</FieldLabel>
                     <Input
-                      id="adjustment-amount"
                       inputMode="decimal"
                       onChange={event => field.handleChange(event.target.value)}
                       placeholder="350.00"
@@ -249,11 +279,9 @@ export function TaxAdjustmentsCard({
               <form.Field name="eventDate">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="adjustment-date">Effective date</FieldLabel>
-                    <Input
-                      id="adjustment-date"
-                      onChange={event => field.handleChange(event.target.value)}
-                      type="date"
+                    <FieldLabel>Effective date</FieldLabel>
+                    <DatePicker
+                      onChange={field.handleChange}
                       value={field.state.value}
                     />
                   </Field>
@@ -263,9 +291,8 @@ export function TaxAdjustmentsCard({
               <form.Field name="label">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="adjustment-label">Label</FieldLabel>
+                    <FieldLabel>Label</FieldLabel>
                     <Input
-                      id="adjustment-label"
                       onChange={event => field.handleChange(event.target.value)}
                       placeholder="Saver's credit, HSA deduction, manual correction"
                       value={field.state.value}
@@ -277,11 +304,11 @@ export function TaxAdjustmentsCard({
               <form.Field name="notes">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="adjustment-notes">Notes</FieldLabel>
-                    <Input
-                      id="adjustment-notes"
+                    <FieldLabel>Notes</FieldLabel>
+                    <Textarea
                       onChange={event => field.handleChange(event.target.value)}
-                      placeholder="Optional explanation or source"
+                      placeholder="Optional context for why this entry changes the return."
+                      rows={3}
                       value={field.state.value}
                     />
                   </Field>
@@ -292,52 +319,32 @@ export function TaxAdjustmentsCard({
             {submissionError !== null
               ? (
                   <Alert variant="destructive">
-                    <AlertTitle>Could not save this entry</AlertTitle>
+                    <AlertTitle>Could not save the entry</AlertTitle>
                     <AlertDescription>{submissionError}</AlertDescription>
                   </Alert>
                 )
               : null}
 
-            {deletionError !== null
-              ? (
-                  <Alert variant="destructive">
-                    <AlertTitle>Could not delete this entry</AlertTitle>
-                    <AlertDescription>{deletionError}</AlertDescription>
-                  </Alert>
-                )
-              : null}
-
-            <form.Subscribe
-              selector={state => ({
-                canSubmit: state.canSubmit,
-                isSubmitting: state.isSubmitting,
-              })}
-            >
-              {state => (
-                <Button
-                  className="min-w-[10rem]"
-                  disabled={!state.canSubmit || state.isSubmitting}
-                  type="submit"
-                >
-                  {state.isSubmitting
-                    ? (
-                        <>
-                          <LoaderCircle className="animate-spin" data-icon="inline-start" />
-                          Saving…
-                        </>
-                      )
-                    : (
-                        <>
-                          <Plus data-icon="inline-start" />
-                          {submitLabel}
-                        </>
-                      )}
-                </Button>
-              )}
-            </form.Subscribe>
+            <div className="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
+              <Button disabled={form.state.isSubmitting} type="submit">
+                {form.state.isSubmitting
+                  ? (
+                      <>
+                        <LoaderCircle className="animate-spin" />
+                        Saving…
+                      </>
+                    )
+                  : (
+                      <>
+                        <Plus />
+                        {submitLabel}
+                      </>
+                    )}
+              </Button>
+            </div>
           </form>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

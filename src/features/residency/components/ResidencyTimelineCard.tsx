@@ -1,7 +1,12 @@
 import type { ResidencyPeriodRecord } from '../types'
 
 import { useServerFn } from '@tanstack/react-start'
-import { LoaderCircle, MapPinned, Plus, Trash2 } from 'lucide-react'
+import {
+  LoaderCircle,
+  MapPinned,
+  Plus,
+  Trash2,
+} from 'lucide-react'
 
 import { useState } from 'react'
 
@@ -11,17 +16,28 @@ import {
   stateResidencyStatusOptions,
 } from '@/features/residency/schemas/residency-period'
 import { deleteResidencyPeriodFn } from '@/features/residency/server/delete-residency-period.functions'
+import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatShortDate } from '@/shared/lib/formatters'
+import { usStateOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { DatePicker } from '@/shared/ui/date-picker'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
 } from '@/shared/ui/field'
-import { Input } from '@/shared/ui/input'
-import { Select } from '@/shared/ui/select'
+import { OptionCombobox } from '@/shared/ui/option-combobox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select'
+import { Textarea } from '@/shared/ui/textarea'
 
 interface ResidencyTimelineCardProps {
   taxYearId: string
@@ -38,17 +54,21 @@ export function ResidencyTimelineCard({
   onCreated,
   onDeleted,
 }: ResidencyTimelineCardProps) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const { form, submissionError } = useCreateResidencyPeriodForm({
     taxYearId,
     taxYearNumber,
-    onCreated,
+    onCreated: (record) => {
+      onCreated(record)
+      setIsDialogOpen(false)
+    },
   })
   const deleteResidencyPeriod = useServerFn(deleteResidencyPeriodFn)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletionError, setDeletionError] = useState<string | null>(null)
 
   async function handleDelete(periodId: string) {
-    if (!window.confirm('Delete this residency period?')) {
+    if (!confirmDestructiveAction('Delete this residency period?')) {
       return
     }
 
@@ -85,101 +105,108 @@ export function ResidencyTimelineCard({
               Residency timeline
             </h3>
             <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Record federal and state residency changes as dated rows rather than one static assumption.
+              Record federal and state residency changes as dated rows instead of one static assumption.
             </p>
           </div>
-          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-            {periods.length}
-            {' '}
-            periods
+          <div className="flex items-center gap-2">
+            <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              {periods.length}
+              {' '}
+              periods
+            </div>
+            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+              <Plus />
+              Add timeline row
+            </Button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-0 xl:grid-cols-[minmax(0,1.3fr)_23rem]">
-        <div className="min-w-0 border-b border-slate-200 xl:border-r xl:border-b-0 dark:border-slate-800">
-          <div className="border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              Existing timeline rows
-            </p>
-          </div>
+      {periods.length === 0
+        ? (
+            <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
+              <MapPinned className="size-5 text-slate-400 dark:text-slate-500" />
+              <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
+                No residency periods yet
+              </p>
+              <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Add federal tax status changes and any state residency spans for this year.
+              </p>
+            </div>
+          )
+        : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full table-fixed text-sm">
+                <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
+                  <tr>
+                    <th className="w-28 px-4 py-3 font-medium">Scope</th>
+                    <th className="w-36 px-4 py-3 font-medium">Status</th>
+                    <th className="w-52 px-4 py-3 font-medium">Coverage</th>
+                    <th className="px-4 py-3 font-medium">Notes</th>
+                    <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {periods.map(period => (
+                    <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={period.id}>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                        {period.jurisdiction === 'federal'
+                          ? 'Federal'
+                          : period.stateCode ?? 'State'}
+                      </td>
+                      <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
+                        {period.status.replaceAll('-', ' ')}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {formatShortDate(period.startDate)}
+                        {' '}
+                        to
+                        {' '}
+                        {formatShortDate(period.endDate)}
+                      </td>
+                      <td className="px-4 py-3 break-words text-slate-600 dark:text-slate-300">
+                        {period.notes ?? '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          aria-label={`Delete residency period starting ${formatShortDate(period.startDate)}`}
+                          disabled={deletingId === period.id}
+                          onClick={() => void handleDelete(period.id)}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          {deletingId === period.id
+                            ? <LoaderCircle className="animate-spin" />
+                            : <Trash2 />}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-          {periods.length === 0
-            ? (
-                <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
-                  <MapPinned className="size-5 text-slate-400 dark:text-slate-500" />
-                  <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
-                    No residency periods yet
-                  </p>
-                  <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    Add federal tax status changes and any state residency spans for this year.
-                  </p>
-                </div>
-              )
-            : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full table-fixed text-sm">
-                    <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                      <tr>
-                        <th className="w-28 px-4 py-3 font-medium">Scope</th>
-                        <th className="w-36 px-4 py-3 font-medium">Status</th>
-                        <th className="w-52 px-4 py-3 font-medium">Coverage</th>
-                        <th className="px-4 py-3 font-medium">Notes</th>
-                        <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {periods.map(period => (
-                        <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={period.id}>
-                          <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
-                            {period.jurisdiction === 'federal'
-                              ? 'Federal'
-                              : period.stateCode ?? 'State'}
-                          </td>
-                          <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
-                            {period.status.replaceAll('-', ' ')}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                            {formatShortDate(period.startDate)}
-                            {' '}
-                            to
-                            {' '}
-                            {formatShortDate(period.endDate)}
-                          </td>
-                          <td className="px-4 py-3 break-words text-slate-600 dark:text-slate-300">
-                            {period.notes ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Button
-                              aria-label={`Delete residency period starting ${formatShortDate(period.startDate)}`}
-                              disabled={deletingId === period.id}
-                              onClick={() => void handleDelete(period.id)}
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                            >
-                              {deletingId === period.id
-                                ? <LoaderCircle className="animate-spin" />
-                                : <Trash2 />}
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-        </div>
+      {deletionError !== null
+        ? (
+            <div className="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+              <Alert variant="destructive">
+                <AlertTitle>Could not delete timeline row</AlertTitle>
+                <AlertDescription>{deletionError}</AlertDescription>
+              </Alert>
+            </div>
+          )
+        : null}
 
-        <div className="bg-slate-50/70 px-5 py-5 dark:bg-slate-900/40">
-          <div className="mb-4">
-            <h4 className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-              Add timeline row
-            </h4>
-            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Use one row per status change. Keep notes short so the timeline remains scannable.
-            </p>
-          </div>
+      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add residency timeline row</DialogTitle>
+            <DialogDescription>
+              Use one row per federal or state status change so the estimate can explain tax identity over the full year.
+            </DialogDescription>
+          </DialogHeader>
 
           <form
             className="space-y-4"
@@ -193,14 +220,19 @@ export function ResidencyTimelineCard({
               <form.Field name="jurisdiction">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="residency-jurisdiction">Jurisdiction</FieldLabel>
+                    <FieldLabel>Jurisdiction</FieldLabel>
                     <Select
-                      id="residency-jurisdiction"
-                      onChange={event => field.handleChange(event.target.value as 'federal' | 'state')}
+                      onValueChange={value =>
+                        field.handleChange(value as 'federal' | 'state')}
                       value={field.state.value}
                     >
-                      <option value="federal">Federal</option>
-                      <option value="state">State</option>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Choose a scope" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="federal">Federal</SelectItem>
+                        <SelectItem value="state">State</SelectItem>
+                      </SelectContent>
                     </Select>
                   </Field>
                 )}
@@ -211,25 +243,25 @@ export function ResidencyTimelineCard({
                   <form.Field name="status">
                     {field => (
                       <Field>
-                        <FieldLabel htmlFor="residency-status">Status</FieldLabel>
-                        <Select
-                          id="residency-status"
-                          onChange={event => field.handleChange(event.target.value)}
-                          value={field.state.value}
-                        >
-                          <option value="">
-                            {jurisdiction === 'federal'
-                              ? 'Select a federal status'
-                              : 'Select a state status'}
-                          </option>
-                          {(jurisdiction === 'federal'
-                            ? federalResidencyStatusOptions
-                            : stateResidencyStatusOptions)
-                            .map(option => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
+                        <FieldLabel>Status</FieldLabel>
+                        <Select onValueChange={field.handleChange} value={field.state.value}>
+                          <SelectTrigger>
+                            <SelectValue
+                              placeholder={jurisdiction === 'federal'
+                                ? 'Select a federal status'
+                                : 'Select a state status'}
+                            />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {(jurisdiction === 'federal'
+                              ? federalResidencyStatusOptions
+                              : stateResidencyStatusOptions)
+                              .map(option => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
                         </Select>
                       </Field>
                     )}
@@ -237,33 +269,25 @@ export function ResidencyTimelineCard({
                 )}
               </form.Subscribe>
 
-              <form.Field name="startDate">
-                {field => (
-                  <Field>
-                    <FieldLabel htmlFor="residency-start-date">Start date</FieldLabel>
-                    <Input
-                      id="residency-start-date"
-                      onChange={event => field.handleChange(event.target.value)}
-                      type="date"
-                      value={field.state.value}
-                    />
-                  </Field>
-                )}
-              </form.Field>
+              <div className="grid gap-4 md:grid-cols-2">
+                <form.Field name="startDate">
+                  {field => (
+                    <Field>
+                      <FieldLabel>Start date</FieldLabel>
+                      <DatePicker onChange={field.handleChange} value={field.state.value} />
+                    </Field>
+                  )}
+                </form.Field>
 
-              <form.Field name="endDate">
-                {field => (
-                  <Field>
-                    <FieldLabel htmlFor="residency-end-date">End date</FieldLabel>
-                    <Input
-                      id="residency-end-date"
-                      onChange={event => field.handleChange(event.target.value)}
-                      type="date"
-                      value={field.state.value}
-                    />
-                  </Field>
-                )}
-              </form.Field>
+                <form.Field name="endDate">
+                  {field => (
+                    <Field>
+                      <FieldLabel>End date</FieldLabel>
+                      <DatePicker onChange={field.handleChange} value={field.state.value} />
+                    </Field>
+                  )}
+                </form.Field>
+              </div>
 
               <form.Subscribe selector={state => state.values.jurisdiction}>
                 {jurisdiction => jurisdiction === 'state'
@@ -271,12 +295,11 @@ export function ResidencyTimelineCard({
                       <form.Field name="stateCode">
                         {field => (
                           <Field>
-                            <FieldLabel htmlFor="residency-state-code">State code</FieldLabel>
-                            <Input
-                              id="residency-state-code"
-                              maxLength={2}
-                              onChange={event => field.handleChange(event.target.value)}
-                              placeholder="IL"
+                            <FieldLabel>State code</FieldLabel>
+                            <OptionCombobox
+                              onChange={field.handleChange}
+                              options={usStateOptions}
+                              placeholder="Search a state"
                               value={field.state.value}
                             />
                             <FieldDescription>Two-letter state code.</FieldDescription>
@@ -290,11 +313,11 @@ export function ResidencyTimelineCard({
               <form.Field name="notes">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="residency-notes">Notes</FieldLabel>
-                    <Input
-                      id="residency-notes"
+                    <FieldLabel>Notes</FieldLabel>
+                    <Textarea
                       onChange={event => field.handleChange(event.target.value)}
                       placeholder="Moved midyear, treaty shift, or supporting note"
+                      rows={3}
                       value={field.state.value}
                     />
                   </Field>
@@ -305,52 +328,32 @@ export function ResidencyTimelineCard({
             {submissionError !== null
               ? (
                   <Alert variant="destructive">
-                    <AlertTitle>Could not save this residency row</AlertTitle>
+                    <AlertTitle>Could not save the timeline row</AlertTitle>
                     <AlertDescription>{submissionError}</AlertDescription>
                   </Alert>
                 )
               : null}
 
-            {deletionError !== null
-              ? (
-                  <Alert variant="destructive">
-                    <AlertTitle>Could not delete this residency row</AlertTitle>
-                    <AlertDescription>{deletionError}</AlertDescription>
-                  </Alert>
-                )
-              : null}
-
-            <form.Subscribe
-              selector={state => ({
-                canSubmit: state.canSubmit,
-                isSubmitting: state.isSubmitting,
-              })}
-            >
-              {state => (
-                <Button
-                  className="min-w-[10rem]"
-                  disabled={!state.canSubmit || state.isSubmitting}
-                  type="submit"
-                >
-                  {state.isSubmitting
-                    ? (
-                        <>
-                          <LoaderCircle className="animate-spin" data-icon="inline-start" />
-                          Saving…
-                        </>
-                      )
-                    : (
-                        <>
-                          <Plus data-icon="inline-start" />
-                          Add period
-                        </>
-                      )}
-                </Button>
-              )}
-            </form.Subscribe>
+            <div className="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
+              <Button disabled={form.state.isSubmitting} type="submit">
+                {form.state.isSubmitting
+                  ? (
+                      <>
+                        <LoaderCircle className="animate-spin" />
+                        Saving…
+                      </>
+                    )
+                  : (
+                      <>
+                        <Plus />
+                        Add timeline row
+                      </>
+                    )}
+              </Button>
+            </div>
           </form>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

@@ -30,6 +30,7 @@ describe('buildProjectionSummary', () => {
           category: 'salary',
           amountCents: 10_000_00,
           eventDate: new Date('2025-01-15T12:00:00.000Z'),
+          isFicaExempt: false,
           createdAt: new Date('2025-01-15T12:00:00.000Z'),
           updatedAt: new Date('2025-01-15T12:00:00.000Z'),
         },
@@ -39,6 +40,7 @@ describe('buildProjectionSummary', () => {
           category: 'tax-exempt-interest',
           amountCents: 500_00,
           eventDate: new Date('2025-02-01T12:00:00.000Z'),
+          isFicaExempt: false,
           createdAt: new Date('2025-02-01T12:00:00.000Z'),
           updatedAt: new Date('2025-02-01T12:00:00.000Z'),
         },
@@ -87,9 +89,12 @@ describe('buildProjectionSummary', () => {
     expect(result.assumptions.length).toBeGreaterThan(0)
   })
 
-  it('flags unsupported preferential-rate categories', () => {
+  it('uses a simplified preferential federal rate for qualified dividends', () => {
     const result = buildProjectionSummary({
-      profile: null,
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'ra',
+      },
       residencyPeriods: [],
       incomeEvents: [
         {
@@ -98,6 +103,7 @@ describe('buildProjectionSummary', () => {
           category: 'qualified-dividends',
           amountCents: 1_000_00,
           eventDate: new Date('2025-05-01T12:00:00.000Z'),
+          isFicaExempt: false,
           createdAt: new Date('2025-05-01T12:00:00.000Z'),
           updatedAt: new Date('2025-05-01T12:00:00.000Z'),
         },
@@ -106,12 +112,11 @@ describe('buildProjectionSummary', () => {
       taxAdjustments: [],
     })
 
-    expect(result.unsupportedItems).toContain(
-      'Qualified dividends are still treated as ordinary income in this estimate.',
-    )
+    expect(result.projectedFederalLiabilityCents).toBe(15000)
+    expect(result.unsupportedItems).toEqual([])
   })
 
-  it('returns a positive refund-or-due value when tracked payments exceed liability', () => {
+  it('returns a positive refund-or-due value when tracked payments and wage withholding exceed liability', () => {
     const result = buildProjectionSummary({
       profile: {
         filingStatus: 'single',
@@ -124,7 +129,9 @@ describe('buildProjectionSummary', () => {
           taxYearId: 'year-1',
           category: 'salary',
           amountCents: 1_000_00,
+          federalWithholdingCents: 300_00,
           eventDate: new Date('2025-01-10T12:00:00.000Z'),
+          isFicaExempt: false,
           createdAt: new Date('2025-01-10T12:00:00.000Z'),
           updatedAt: new Date('2025-01-10T12:00:00.000Z'),
         },
@@ -145,5 +152,6 @@ describe('buildProjectionSummary', () => {
     })
 
     expect(result.projectedRefundOrDueCents).toBeGreaterThan(0)
+    expect(result.federalPaymentsCents).toBe(80000)
   })
 })

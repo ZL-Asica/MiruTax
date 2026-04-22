@@ -1,46 +1,125 @@
 import type { IncomeEventRecord } from '../types'
+import type { TaxProfileRecord } from '@/features/profile/types'
 
 import { useServerFn } from '@tanstack/react-start'
-import { LoaderCircle, Plus, Trash2, WalletCards } from 'lucide-react'
+import {
+  Calculator,
+  LoaderCircle,
+  Plus,
+  Trash2,
+  WalletCards,
+} from 'lucide-react'
 
 import { useState } from 'react'
 
 import { useCreateIncomeEventForm } from '@/features/income/hooks/use-create-income-event-form'
-import { incomeCategoryOptions } from '@/features/income/schemas/income-event'
+import {
+  deriveCapitalGainsCategory,
+  getEmploymentTaxDefaults,
+  getIncomeEntryLabel,
+  incomeEntryTypeOptions,
+} from '@/features/income/schemas/income-event'
 import { deleteIncomeEventFn } from '@/features/income/server/delete-income-event.functions'
+import { confirmDestructiveAction } from '@/shared/lib/confirm'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
+import { usStateOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
+import { DatePicker } from '@/shared/ui/date-picker'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { Select } from '@/shared/ui/select'
+import { OptionCombobox } from '@/shared/ui/option-combobox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select'
+import { Textarea } from '@/shared/ui/textarea'
 
 interface IncomeLedgerCardProps {
   taxYearId: string
   taxYearNumber: number
+  profile: TaxProfileRecord | null | undefined
   incomeEvents: IncomeEventRecord[]
   onCreated: (record: IncomeEventRecord) => void
   onDeleted: (recordId: string) => void
 }
 
+function formatMoneyInputFromCents(value: number) {
+  return (value / 100).toFixed(2)
+}
+
+function WithholdingBreakdown({
+  event,
+}: {
+  event: IncomeEventRecord
+}) {
+  const entries = [
+    event.federalWithholdingCents !== undefined && event.federalWithholdingCents > 0
+      ? `Fed ${formatCurrencyFromCents(event.federalWithholdingCents)}`
+      : undefined,
+    event.stateWithholdingCents !== undefined && event.stateWithholdingCents > 0
+      ? `State ${formatCurrencyFromCents(event.stateWithholdingCents)}`
+      : undefined,
+    event.socialSecurityTaxCents !== undefined && event.socialSecurityTaxCents > 0
+      ? `SS ${formatCurrencyFromCents(event.socialSecurityTaxCents)}`
+      : event.isFicaExempt
+        ? 'SS exempt'
+        : undefined,
+    event.medicareTaxCents !== undefined && event.medicareTaxCents > 0
+      ? `Medicare ${formatCurrencyFromCents(event.medicareTaxCents)}`
+      : event.isFicaExempt
+        ? 'Medicare exempt'
+        : undefined,
+  ].filter(Boolean)
+
+  if (entries.length === 0) {
+    return <span className="text-slate-400 dark:text-slate-500">—</span>
+  }
+
+  return (
+    <div className="space-y-1">
+      {entries.map(entry => (
+        <div className="text-xs leading-5 text-slate-600 dark:text-slate-300" key={entry}>
+          {entry}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function IncomeLedgerCard({
   taxYearId,
   taxYearNumber,
+  profile,
   incomeEvents,
   onCreated,
   onDeleted,
 }: IncomeLedgerCardProps) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const { form, submissionError } = useCreateIncomeEventForm({
+    profile,
     taxYearId,
     taxYearNumber,
-    onCreated,
+    onCreated: (record) => {
+      onCreated(record)
+      setIsDialogOpen(false)
+    },
   })
   const deleteIncomeEvent = useServerFn(deleteIncomeEventFn)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletionError, setDeletionError] = useState<string | null>(null)
 
   async function handleDelete(eventId: string) {
-    if (!window.confirm('Delete this income entry?')) {
+    if (!confirmDestructiveAction('Delete this income entry?')) {
       return
     }
 
@@ -77,110 +156,139 @@ export function IncomeLedgerCard({
               Income entries
             </h3>
             <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Track each income item as a dated row so the return summary can
-              explain how the estimate was built.
+              Track each income item as a dated row so the return summary can explain how the estimate was built.
             </p>
           </div>
-          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-            {incomeEvents.length}
-            {' '}
-            entries
+          <div className="flex items-center gap-2">
+            <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              {incomeEvents.length}
+              {' '}
+              entries
+            </div>
+            <Button onClick={() => setIsDialogOpen(true)} type="button" variant="outline">
+              <Plus />
+              Add income
+            </Button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-0 xl:grid-cols-[minmax(0,1.4fr)_23rem]">
-        <div className="min-w-0 border-b border-slate-200 xl:border-r xl:border-b-0 dark:border-slate-800">
-          <div className="border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              Existing income rows
-            </p>
-          </div>
+      {incomeEvents.length === 0
+        ? (
+            <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
+              <WalletCards className="size-5 text-slate-400 dark:text-slate-500" />
+              <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
+                No income entries yet
+              </p>
+              <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Start with wages, interest, dividends, gains, or other income as it occurred during the year.
+              </p>
+            </div>
+          )
+        : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full table-fixed text-sm">
+                <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
+                  <tr>
+                    <th className="w-28 px-4 py-3 font-medium">Date</th>
+                    <th className="w-44 px-4 py-3 font-medium">Entry</th>
+                    <th className="w-32 px-4 py-3 font-medium">Gross</th>
+                    <th className="w-44 px-4 py-3 font-medium">Taxes</th>
+                    <th className="w-24 px-4 py-3 font-medium">State</th>
+                    <th className="px-4 py-3 font-medium">Description</th>
+                    <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {incomeEvents.map(event => (
+                    <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={event.id}>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {formatShortDate(event.eventDate)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 dark:text-slate-200">
+                        <div className="font-medium text-slate-950 dark:text-slate-50">
+                          {getIncomeEntryLabel(event)}
+                        </div>
+                        {event.acquiredDate !== undefined
+                          ? (
+                              <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                                Acquired
+                                {' '}
+                                {formatShortDate(event.acquiredDate)}
+                              </div>
+                            )
+                          : null}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
+                        {formatCurrencyFromCents(event.amountCents)}
+                        {event.qualifiedDividendAmountCents !== undefined && event.qualifiedDividendAmountCents > 0
+                          ? (
+                              <div className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                                Qualified
+                                {' '}
+                                {formatCurrencyFromCents(event.qualifiedDividendAmountCents)}
+                              </div>
+                            )
+                          : null}
+                      </td>
+                      <td className="px-4 py-3">
+                        <WithholdingBreakdown event={event} />
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
+                        {event.sourceState ?? '—'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+                          {event.description ?? '—'}
+                        </div>
+                        {event.notes !== undefined && event.notes.length > 0
+                          ? (
+                              <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+                                {event.notes}
+                              </div>
+                            )
+                          : null}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button
+                          aria-label={`Delete income entry from ${formatShortDate(event.eventDate)}`}
+                          disabled={deletingId === event.id}
+                          onClick={() => void handleDelete(event.id)}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          {deletingId === event.id
+                            ? <LoaderCircle className="animate-spin" />
+                            : <Trash2 />}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-          {incomeEvents.length === 0
-            ? (
-                <div className="flex min-h-56 flex-col items-center justify-center px-6 py-10 text-center">
-                  <WalletCards className="size-5 text-slate-400 dark:text-slate-500" />
-                  <p className="mt-3 text-sm font-medium text-slate-900 dark:text-slate-100">
-                    No income entries yet
-                  </p>
-                  <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    Start with salary, interest, dividends, gains, or other
-                    income as it occurred during the year.
-                  </p>
-                </div>
-              )
-            : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full table-fixed text-sm">
-                    <thead className="bg-slate-50 text-left text-slate-500 dark:bg-slate-900/60 dark:text-slate-400">
-                      <tr>
-                        <th className="w-28 px-4 py-3 font-medium">Date</th>
-                        <th className="w-36 px-4 py-3 font-medium">Category</th>
-                        <th className="w-32 px-4 py-3 font-medium">Amount</th>
-                        <th className="w-24 px-4 py-3 font-medium">State</th>
-                        <th className="px-4 py-3 font-medium">Description</th>
-                        <th className="w-20 px-4 py-3 text-right font-medium">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {incomeEvents.map(event => (
-                        <tr className="border-t border-slate-200 align-top dark:border-slate-800" key={event.id}>
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                            {formatShortDate(event.eventDate)}
-                          </td>
-                          <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-200">
-                            {event.category.replaceAll('-', ' ')}
-                          </td>
-                          <td className="px-4 py-3 font-medium text-slate-950 dark:text-slate-50">
-                            {formatCurrencyFromCents(event.amountCents)}
-                          </td>
-                          <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                            {event.sourceState ?? '—'}
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
-                              {event.description ?? '—'}
-                            </div>
-                            {event.notes
-                              ? (
-                                  <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
-                                    {event.notes}
-                                  </div>
-                                )
-                              : null}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Button
-                              aria-label={`Delete income entry from ${formatShortDate(event.eventDate)}`}
-                              disabled={deletingId === event.id}
-                              onClick={() => void handleDelete(event.id)}
-                              size="icon-sm"
-                              type="button"
-                              variant="ghost"
-                            >
-                              {deletingId === event.id
-                                ? <LoaderCircle className="animate-spin" />
-                                : <Trash2 />}
-                            </Button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-        </div>
+      {deletionError !== null
+        ? (
+            <div className="border-t border-slate-200 px-5 py-4 dark:border-slate-800">
+              <Alert variant="destructive">
+                <AlertTitle>Could not delete income entry</AlertTitle>
+                <AlertDescription>{deletionError}</AlertDescription>
+              </Alert>
+            </div>
+          )
+        : null}
 
-        <div className="bg-slate-50/70 px-5 py-5 dark:bg-slate-900/40">
-          <div className="mb-4">
-            <h4 className="text-sm font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-              Add income
-            </h4>
-            <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Keep row labels short and use notes only when sourcing needs extra context.
-            </p>
-          </div>
+      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+        <DialogContent className="w-[min(48rem,calc(100vw-2rem))]">
+          <DialogHeader>
+            <DialogTitle>Add income</DialogTitle>
+            <DialogDescription>
+              The form adapts by income type. Employment rows can auto-calculate withholding, FICA, and Medicare based on the current tax identity.
+            </DialogDescription>
+          </DialogHeader>
 
           <form
             className="space-y-4"
@@ -191,77 +299,321 @@ export function IncomeLedgerCard({
             }}
           >
             <FieldGroup className="gap-4">
-              <form.Field name="category">
-                {field => (
-                  <Field>
-                    <FieldLabel htmlFor="income-category">Category</FieldLabel>
-                    <Select
-                      id="income-category"
-                      onChange={event => field.handleChange(event.target.value as IncomeEventRecord['category'])}
-                      value={field.state.value}
-                    >
-                      {incomeCategoryOptions.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                )}
-              </form.Field>
+              <div className="grid gap-4 md:grid-cols-2">
+                <form.Field name="entryType">
+                  {field => (
+                    <Field>
+                      <FieldLabel>Income type</FieldLabel>
+                      <Select
+                        onValueChange={value => field.handleChange(value as typeof field.state.value)}
+                        value={field.state.value}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Choose an income type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {incomeEntryTypeOptions.map(option => (
+                            <SelectItem key={option.value} value={option.value}>
+                              {option.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                  )}
+                </form.Field>
 
-              <form.Field name="amount">
-                {field => (
-                  <Field>
-                    <FieldLabel htmlFor="income-amount">Amount</FieldLabel>
-                    <Input
-                      id="income-amount"
-                      inputMode="decimal"
-                      onChange={event => field.handleChange(event.target.value)}
-                      placeholder="1200.00"
-                      value={field.state.value}
-                    />
-                  </Field>
-                )}
-              </form.Field>
+                <form.Field name="amount">
+                  {field => (
+                    <Field>
+                      <FieldLabel>Amount</FieldLabel>
+                      <Input
+                        inputMode="decimal"
+                        onChange={event => field.handleChange(event.target.value)}
+                        placeholder="1200.00"
+                        value={field.state.value}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+              </div>
 
-              <form.Field name="eventDate">
-                {field => (
-                  <Field>
-                    <FieldLabel htmlFor="income-event-date">Date</FieldLabel>
-                    <Input
-                      id="income-event-date"
-                      onChange={event => field.handleChange(event.target.value)}
-                      type="date"
-                      value={field.state.value}
-                    />
-                  </Field>
-                )}
-              </form.Field>
+              <div className="grid gap-4 md:grid-cols-2">
+                <form.Field name="eventDate">
+                  {field => (
+                    <Field>
+                      <FieldLabel>Date received or sold</FieldLabel>
+                      <DatePicker onChange={field.handleChange} value={field.state.value} />
+                    </Field>
+                  )}
+                </form.Field>
 
-              <form.Field name="sourceState">
-                {field => (
-                  <Field>
-                    <FieldLabel htmlFor="income-source-state">Source state</FieldLabel>
-                    <Input
-                      id="income-source-state"
-                      maxLength={2}
-                      onChange={event => field.handleChange(event.target.value)}
-                      placeholder="GA"
-                      value={field.state.value}
-                    />
-                  </Field>
-                )}
-              </form.Field>
+                <form.Field name="sourceState">
+                  {field => (
+                    <Field>
+                      <FieldLabel>Source state</FieldLabel>
+                      <OptionCombobox
+                        onChange={field.handleChange}
+                        options={usStateOptions}
+                        placeholder="Search a state"
+                        value={field.state.value}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+              </div>
+
+              <form.Subscribe
+                selector={state => ({
+                  acquiredDate: state.values.acquiredDate,
+                  amount: state.values.amount,
+                  entryType: state.values.entryType,
+                  eventDate: state.values.eventDate,
+                  isFicaExempt: state.values.isFicaExempt,
+                  overrideCalculatedTaxes: state.values.overrideCalculatedTaxes,
+                  qualifiedDividendAmount: state.values.qualifiedDividendAmount,
+                  sourceState: state.values.sourceState,
+                  taxExemptInterest: state.values.taxExemptInterest,
+                })}
+              >
+                {(values) => {
+                  const amountCents = values.amount.trim().length > 0
+                    ? Number.parseFloat(values.amount) * 100
+                    : 0
+                  const employmentDefaults = getEmploymentTaxDefaults({
+                    amountCents: Number.isFinite(amountCents) ? Math.round(amountCents) : 0,
+                    profile,
+                    sourceState: values.sourceState.length > 0 ? values.sourceState : undefined,
+                    isFicaExempt: values.isFicaExempt,
+                  })
+                  const isNraInterest = profile?.federalTaxResidence === 'nra'
+                  const capitalGainCategory = values.entryType === 'capital-gains'
+                    && values.acquiredDate.length > 0
+                    ? deriveCapitalGainsCategory(
+                        new Date(`${values.acquiredDate}T12:00:00.000Z`),
+                        new Date(`${values.eventDate}T12:00:00.000Z`),
+                      )
+                    : undefined
+
+                  return (
+                    <>
+                      {values.entryType === 'employment'
+                        ? (
+                            <>
+                              <Alert className="border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
+                                <Calculator />
+                                <AlertTitle>Automatic payroll defaults</AlertTitle>
+                                <AlertDescription>
+                                  Federal withholding
+                                  {' '}
+                                  {formatCurrencyFromCents(employmentDefaults.federalWithholdingCents)}
+                                  , state withholding
+                                  {' '}
+                                  {formatCurrencyFromCents(employmentDefaults.stateWithholdingCents)}
+                                  , Social Security
+                                  {' '}
+                                  {formatCurrencyFromCents(employmentDefaults.socialSecurityTaxCents)}
+                                  , Medicare
+                                  {' '}
+                                  {formatCurrencyFromCents(employmentDefaults.medicareTaxCents)}
+                                  .
+                                </AlertDescription>
+                              </Alert>
+
+                              <div className="grid gap-4 md:grid-cols-2">
+                                <form.Field name="isFicaExempt">
+                                  {field => (
+                                    <Field>
+                                      <FieldLabel>FICA exemption</FieldLabel>
+                                      <Button
+                                        onClick={() => field.handleChange(!field.state.value)}
+                                        type="button"
+                                        variant={field.state.value ? 'secondary' : 'outline'}
+                                      >
+                                        {field.state.value ? 'Exempt from SS/Medicare' : 'Social Security and Medicare apply'}
+                                      </Button>
+                                      <FieldDescription>
+                                        Defaults to exempt for NRA with F-1 or J-1 context, but can be overridden.
+                                      </FieldDescription>
+                                    </Field>
+                                  )}
+                                </form.Field>
+
+                                <form.Field name="overrideCalculatedTaxes">
+                                  {field => (
+                                    <Field>
+                                      <FieldLabel>Tax override</FieldLabel>
+                                      <Button
+                                        onClick={() => {
+                                          const nextValue = !field.state.value
+                                          field.handleChange(nextValue)
+
+                                          if (nextValue) {
+                                            form.setFieldValue('federalWithholding', formatMoneyInputFromCents(employmentDefaults.federalWithholdingCents))
+                                            form.setFieldValue('stateWithholding', formatMoneyInputFromCents(employmentDefaults.stateWithholdingCents))
+                                            form.setFieldValue('socialSecurityTax', formatMoneyInputFromCents(employmentDefaults.socialSecurityTaxCents))
+                                            form.setFieldValue('medicareTax', formatMoneyInputFromCents(employmentDefaults.medicareTaxCents))
+                                          }
+                                        }}
+                                        type="button"
+                                        variant={field.state.value ? 'secondary' : 'outline'}
+                                      >
+                                        {field.state.value ? 'Manual taxes enabled' : 'Use calculated taxes'}
+                                      </Button>
+                                      <FieldDescription>
+                                        Switch on only when the paystub differs from the default estimate.
+                                      </FieldDescription>
+                                    </Field>
+                                  )}
+                                </form.Field>
+                              </div>
+
+                              {values.overrideCalculatedTaxes
+                                ? (
+                                    <div className="grid gap-4 md:grid-cols-2">
+                                      <form.Field name="federalWithholding">
+                                        {field => (
+                                          <Field>
+                                            <FieldLabel>Federal withholding</FieldLabel>
+                                            <Input
+                                              inputMode="decimal"
+                                              onChange={event => field.handleChange(event.target.value)}
+                                              placeholder={formatMoneyInputFromCents(employmentDefaults.federalWithholdingCents)}
+                                              value={field.state.value}
+                                            />
+                                          </Field>
+                                        )}
+                                      </form.Field>
+
+                                      <form.Field name="stateWithholding">
+                                        {field => (
+                                          <Field>
+                                            <FieldLabel>State withholding</FieldLabel>
+                                            <Input
+                                              inputMode="decimal"
+                                              onChange={event => field.handleChange(event.target.value)}
+                                              placeholder={formatMoneyInputFromCents(employmentDefaults.stateWithholdingCents)}
+                                              value={field.state.value}
+                                            />
+                                          </Field>
+                                        )}
+                                      </form.Field>
+
+                                      <form.Field name="socialSecurityTax">
+                                        {field => (
+                                          <Field>
+                                            <FieldLabel>Social Security</FieldLabel>
+                                            <Input
+                                              inputMode="decimal"
+                                              onChange={event => field.handleChange(event.target.value)}
+                                              placeholder={formatMoneyInputFromCents(employmentDefaults.socialSecurityTaxCents)}
+                                              value={field.state.value}
+                                            />
+                                          </Field>
+                                        )}
+                                      </form.Field>
+
+                                      <form.Field name="medicareTax">
+                                        {field => (
+                                          <Field>
+                                            <FieldLabel>Medicare</FieldLabel>
+                                            <Input
+                                              inputMode="decimal"
+                                              onChange={event => field.handleChange(event.target.value)}
+                                              placeholder={formatMoneyInputFromCents(employmentDefaults.medicareTaxCents)}
+                                              value={field.state.value}
+                                            />
+                                          </Field>
+                                        )}
+                                      </form.Field>
+                                    </div>
+                                  )
+                                : null}
+                            </>
+                          )
+                        : null}
+
+                      {values.entryType === 'interest'
+                        ? (
+                            <form.Field name="taxExemptInterest">
+                              {field => (
+                                <Field>
+                                  <FieldLabel>Tax treatment</FieldLabel>
+                                  <Button
+                                    disabled={isNraInterest}
+                                    onClick={() => field.handleChange(!field.state.value)}
+                                    type="button"
+                                    variant={field.state.value ? 'secondary' : 'outline'}
+                                  >
+                                    {field.state.value ? 'Tax-exempt interest' : 'Taxable interest'}
+                                  </Button>
+                                  <FieldDescription>
+                                    {isNraInterest
+                                      ? 'Interest defaults to tax-exempt for the current NRA identity.'
+                                      : 'Use tax-exempt only for municipal or otherwise exempt interest.'}
+                                  </FieldDescription>
+                                </Field>
+                              )}
+                            </form.Field>
+                          )
+                        : null}
+
+                      {values.entryType === 'dividends'
+                        ? (
+                            <form.Field name="qualifiedDividendAmount">
+                              {field => (
+                                <Field>
+                                  <FieldLabel>Qualified dividend portion</FieldLabel>
+                                  <Input
+                                    inputMode="decimal"
+                                    onChange={event => field.handleChange(event.target.value)}
+                                    placeholder="Leave blank if none of this dividend is qualified"
+                                    value={field.state.value}
+                                  />
+                                  <FieldDescription>
+                                    Enter only the qualified portion if the statement splits ordinary and qualified dividends.
+                                  </FieldDescription>
+                                </Field>
+                              )}
+                            </form.Field>
+                          )
+                        : null}
+
+                      {values.entryType === 'capital-gains'
+                        ? (
+                            <>
+                              <form.Field name="acquiredDate">
+                                {field => (
+                                  <Field>
+                                    <FieldLabel>Acquisition date</FieldLabel>
+                                    <DatePicker onChange={field.handleChange} value={field.state.value} />
+                                  </Field>
+                                )}
+                              </form.Field>
+
+                              <Alert className="border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
+                                <AlertTitle>Holding period</AlertTitle>
+                                <AlertDescription>
+                                  {capitalGainCategory === 'long-term-capital-gains'
+                                    ? 'This sale is currently classified as long-term.'
+                                    : 'This sale is currently classified as short-term.'}
+                                </AlertDescription>
+                              </Alert>
+                            </>
+                          )
+                        : null}
+                    </>
+                  )
+                }}
+              </form.Subscribe>
 
               <form.Field name="description">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="income-description">Description</FieldLabel>
+                    <FieldLabel>Description</FieldLabel>
                     <Input
-                      id="income-description"
                       onChange={event => field.handleChange(event.target.value)}
-                      placeholder="Employer payroll, bank interest, brokerage"
+                      placeholder="Employer, bank, brokerage, or short note"
                       value={field.state.value}
                     />
                   </Field>
@@ -271,11 +623,11 @@ export function IncomeLedgerCard({
               <form.Field name="notes">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="income-notes">Notes</FieldLabel>
-                    <Input
-                      id="income-notes"
+                    <FieldLabel>Notes</FieldLabel>
+                    <Textarea
                       onChange={event => field.handleChange(event.target.value)}
-                      placeholder="Optional sourcing or classification note"
+                      placeholder="Optional context or source detail"
+                      rows={3}
                       value={field.state.value}
                     />
                   </Field>
@@ -286,52 +638,32 @@ export function IncomeLedgerCard({
             {submissionError !== null
               ? (
                   <Alert variant="destructive">
-                    <AlertTitle>Could not save this income entry</AlertTitle>
+                    <AlertTitle>Could not save the income entry</AlertTitle>
                     <AlertDescription>{submissionError}</AlertDescription>
                   </Alert>
                 )
               : null}
 
-            {deletionError !== null
-              ? (
-                  <Alert variant="destructive">
-                    <AlertTitle>Could not delete this income entry</AlertTitle>
-                    <AlertDescription>{deletionError}</AlertDescription>
-                  </Alert>
-                )
-              : null}
-
-            <form.Subscribe
-              selector={state => ({
-                canSubmit: state.canSubmit,
-                isSubmitting: state.isSubmitting,
-              })}
-            >
-              {state => (
-                <Button
-                  className="min-w-[10rem]"
-                  disabled={!state.canSubmit || state.isSubmitting}
-                  type="submit"
-                >
-                  {state.isSubmitting
-                    ? (
-                        <>
-                          <LoaderCircle className="animate-spin" data-icon="inline-start" />
-                          Saving…
-                        </>
-                      )
-                    : (
-                        <>
-                          <Plus data-icon="inline-start" />
-                          Add income
-                        </>
-                      )}
-                </Button>
-              )}
-            </form.Subscribe>
+            <div className="flex justify-end border-t border-slate-200 pt-4 dark:border-slate-800">
+              <Button disabled={form.state.isSubmitting} type="submit">
+                {form.state.isSubmitting
+                  ? (
+                      <>
+                        <LoaderCircle className="animate-spin" />
+                        Saving…
+                      </>
+                    )
+                  : (
+                      <>
+                        <Plus />
+                        Add income
+                      </>
+                    )}
+              </Button>
+            </div>
           </form>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

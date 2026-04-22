@@ -45,6 +45,21 @@ function getStateRate(
   return hasStatePresence ? 0.0475 : 0
 }
 
+function getPreferentialFederalRate(
+  profile: TaxProfileRecord | null | undefined,
+) {
+  switch (profile?.federalTaxResidence) {
+    case 'nra':
+      return 0.15
+    case undefined:
+    case 'ra':
+    case 'us-citizen':
+      return 0.15
+    case 'pr-resident':
+      return 0.1
+  }
+}
+
 export function buildProjectionSummary({
   profile,
   residencyPeriods,
@@ -64,6 +79,20 @@ export function buildProjectionSummary({
       .filter(event => event.category === 'tax-exempt-interest')
       .map(event => event.amountCents),
   )
+  const qualifiedDividendCents = sum(
+    incomeEvents.map((event) => {
+      if (event.category === 'qualified-dividends') {
+        return event.amountCents
+      }
+
+      return event.qualifiedDividendAmountCents ?? 0
+    }),
+  )
+  const longTermCapitalGainCents = sum(
+    incomeEvents
+      .filter(event => event.category === 'long-term-capital-gains')
+      .map(event => event.amountCents),
+  )
 
   const deductionsAndAdjustmentsCents = sum(
     taxAdjustments
@@ -80,9 +109,18 @@ export function buildProjectionSummary({
     grossIncomeCents - taxExemptInterestCents - deductionsAndAdjustmentsCents,
     0,
   )
+  const preferentialIncomeCents = Math.min(
+    qualifiedDividendCents + longTermCapitalGainCents,
+    taxableIncomeCents,
+  )
+  const ordinaryIncomeCents = Math.max(
+    taxableIncomeCents - preferentialIncomeCents,
+    0,
+  )
 
   const projectedFederalLiabilityCents = Math.max(
-    Math.round(taxableIncomeCents * getFederalRate(profile)),
+    Math.round(ordinaryIncomeCents * getFederalRate(profile))
+    + Math.round(preferentialIncomeCents * getPreferentialFederalRate(profile)),
     0,
   )
   const projectedStateLiabilityCents = Math.max(
@@ -98,25 +136,21 @@ export function buildProjectionSummary({
     taxPayments
       .filter(payment => payment.jurisdiction === 'federal')
       .map(payment => payment.amountCents),
+  ) + sum(
+    incomeEvents.map(event => event.federalWithholdingCents ?? 0),
   )
   const statePaymentsCents = sum(
     taxPayments
       .filter(payment => payment.jurisdiction === 'state')
       .map(payment => payment.amountCents),
+  ) + sum(
+    incomeEvents.map(event => event.stateWithholdingCents ?? 0),
   )
   const projectedRefundOrDueCents = federalPaymentsCents
     + statePaymentsCents
     - projectedTotalLiabilityCents
 
   const unsupportedCategories = new Set<string>()
-
-  if (incomeEvents.some(event => event.category === 'qualified-dividends')) {
-    unsupportedCategories.add('Qualified dividends are still treated as ordinary income in this estimate.')
-  }
-
-  if (incomeEvents.some(event => event.category === 'long-term-capital-gains')) {
-    unsupportedCategories.add('Long-term capital gains are still treated as ordinary income in this estimate.')
-  }
 
   if (profile?.visaCategory === 'f1' || profile?.visaCategory === 'j1') {
     unsupportedCategories.add('Visa-driven exempt-individual and treaty logic is not modeled yet.')
@@ -127,6 +161,8 @@ export function buildProjectionSummary({
     'State liability uses a generic 4.75% placeholder when state presence exists.',
     'Credits and manual overrides change liability dollar-for-dollar.',
     'Tax-exempt interest is excluded from the estimated taxable base.',
+    'Qualified dividends and long-term capital gains use a simplified preferential federal rate.',
+    'Employment entries automatically contribute any tracked federal and state withholding to the refund estimate.',
   ]
 
   if (!profile?.filingStatus || !profile?.federalTaxResidence) {

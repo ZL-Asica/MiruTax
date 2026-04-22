@@ -5,11 +5,12 @@ import type { TaxProfileRecord } from '@/features/profile/types'
 import type { ResidencyPeriodRecord } from '@/features/residency/types'
 import type { TaxPaymentRecord } from '@/features/tax-payments/types'
 
+import type { WorkspaceSectionId } from '@/features/tax-years/lib/workspace-dashboard'
 import { Link } from '@tanstack/react-router'
+
 import { ArrowLeft, ChevronRight, CircleDot, FileSpreadsheet, FolderOutput } from 'lucide-react'
 
 import { startTransition, useState } from 'react'
-
 import { TaxAdjustmentsCard } from '@/features/credits/components/TaxAdjustmentsCard'
 import { IncomeLedgerCard } from '@/features/income/components/IncomeLedgerCard'
 import { TaxProfileCard } from '@/features/profile/components/TaxProfileCard'
@@ -17,13 +18,13 @@ import { ProjectionSummaryCard } from '@/features/projections/components/Project
 import { buildProjectionSummary } from '@/features/projections/lib/build-projection-summary'
 import { ResidencyTimelineCard } from '@/features/residency/components/ResidencyTimelineCard'
 import { getTimelineWarnings } from '@/features/residency/lib/timeline'
+import { TaxPaymentsCard } from '@/features/tax-payments/components/TaxPaymentsCard'
 import { TaxWorkspaceShell } from '@/features/tax-years/components/TaxWorkspaceShell'
 import {
   buildWorkspaceDashboard,
   getWorkspaceSection,
-  type WorkspaceSectionId,
+
 } from '@/features/tax-years/lib/workspace-dashboard'
-import { TaxPaymentsCard } from '@/features/tax-payments/components/TaxPaymentsCard'
 import { authClient } from '@/shared/lib/auth-client'
 import { formatCurrencyFromCents } from '@/shared/lib/formatters'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
@@ -203,7 +204,7 @@ export function TaxYearWorkspacePage({
             </div>
             <div className="space-y-3 px-4 py-4">
               {dashboard.nextActionItems.length > 0
-                ? dashboard.nextActionItems.map(item => {
+                ? dashboard.nextActionItems.map((item) => {
                     const section = dashboard.sections.find(entry => entry.label === item)
 
                     if (!section) {
@@ -287,10 +288,22 @@ export function TaxYearWorkspacePage({
                 </p>
               </div>
               <div className="space-y-3 px-4 py-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                <div>Timeline warnings: {timelineWarnings.length}</div>
-                <div>Unsupported items: {projection.unsupportedItems.length}</div>
-                <div>Assumptions listed: {projection.assumptions.length}</div>
-                <div>Filing state: {dashboard.summary.filingStateLabel}</div>
+                <div>
+                  Timeline warnings:
+                  {timelineWarnings.length}
+                </div>
+                <div>
+                  Unsupported items:
+                  {projection.unsupportedItems.length}
+                </div>
+                <div>
+                  Assumptions listed:
+                  {projection.assumptions.length}
+                </div>
+                <div>
+                  Filing state:
+                  {dashboard.summary.filingStateLabel}
+                </div>
               </div>
             </div>
 
@@ -354,13 +367,20 @@ export function TaxYearWorkspacePage({
         return (
           <div className="space-y-5">
             <SectionHeader
-              description="Store filing status, federal tax identity, visa context, and default states for this filing year."
+              description="Store filing status, federal tax identity, visa context, default states, and residency timeline for this filing year."
               title="Personal information"
             />
             <TaxProfileCard
               onSaved={savedProfile => startTransition(() => setProfile(savedProfile))}
               profile={profile}
               taxYearId={taxYear.id}
+            />
+            <ResidencyTimelineCard
+              onCreated={record => startTransition(() => setResidencyPeriods(current => [...current, record]))}
+              onDeleted={recordId => startTransition(() => setResidencyPeriods(current => current.filter(record => record.id !== recordId)))}
+              periods={residencyPeriods}
+              taxYearId={taxYear.id}
+              taxYearNumber={taxYear.year}
             />
           </div>
         )
@@ -375,6 +395,7 @@ export function TaxYearWorkspacePage({
               incomeEvents={incomeEvents}
               onCreated={record => startTransition(() => setIncomeEvents(current => [record, ...current]))}
               onDeleted={recordId => startTransition(() => setIncomeEvents(current => current.filter(record => record.id !== recordId)))}
+              profile={profile}
               taxYearId={taxYear.id}
               taxYearNumber={taxYear.year}
             />
@@ -430,15 +451,8 @@ export function TaxYearWorkspacePage({
         return (
           <div className="space-y-5">
             <SectionHeader
-              description="Manage residency periods and payment tracking for federal and state obligations in one place."
-              title="State & residency"
-            />
-            <ResidencyTimelineCard
-              onCreated={record => startTransition(() => setResidencyPeriods(current => [...current, record]))}
-              onDeleted={recordId => startTransition(() => setResidencyPeriods(current => current.filter(record => record.id !== recordId)))}
-              periods={residencyPeriods}
-              taxYearId={taxYear.id}
-              taxYearNumber={taxYear.year}
+              description="Track federal and state withholding, estimated payments, and vouchers separately from identity and residency setup."
+              title="Tax payments"
             />
             <TaxPaymentsCard
               onCreated={record => startTransition(() => setTaxPayments(current => [record, ...current]))}

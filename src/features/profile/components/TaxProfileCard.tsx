@@ -1,6 +1,14 @@
 import type { TaxProfileFormValues, TaxProfileRecord } from '../types'
 
-import { CircleCheck, LoaderCircle, Save, ScrollText, TriangleAlert } from 'lucide-react'
+import {
+  CircleCheck,
+  LoaderCircle,
+  PencilLine,
+  Save,
+  ScrollText,
+  TriangleAlert,
+} from 'lucide-react'
+import { useState } from 'react'
 
 import { useTaxProfileForm } from '@/features/profile/hooks/use-tax-profile-form'
 import {
@@ -9,8 +17,10 @@ import {
   stateInputFieldSchema,
   visaCategoryOptions,
 } from '@/features/profile/schemas/tax-profile'
+import { getStateLabel, usStateOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
   Field,
   FieldDescription,
@@ -18,8 +28,14 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@/shared/ui/field'
-import { Input } from '@/shared/ui/input'
-import { Select } from '@/shared/ui/select'
+import { OptionCombobox } from '@/shared/ui/option-combobox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select'
 
 interface TaxProfileCardProps {
   profile: TaxProfileRecord | null | undefined
@@ -34,32 +50,56 @@ function getOptionLabel(
   return options.find(option => option.value === value)?.label
 }
 
+function SummaryRow({
+  label,
+  value,
+  supporting,
+}: {
+  label: string
+  value: string
+  supporting: string
+}) {
+  return (
+    <div className="grid gap-2 border-b border-slate-200 px-4 py-3 last:border-b-0 md:grid-cols-[12rem_minmax(0,1fr)] dark:border-slate-800">
+      <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
+        {label}
+      </div>
+      <div className="min-w-0">
+        <div className="break-words text-sm font-semibold text-slate-950 dark:text-slate-50">
+          {value}
+        </div>
+        <div className="break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+          {supporting}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function TaxProfileCard({
   profile,
   taxYearId,
   onSaved,
 }: TaxProfileCardProps) {
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
   const { form, saveMessage, submissionError } = useTaxProfileForm({
     profile,
     taxYearId,
-    onSaved,
+    onSaved: (savedProfile) => {
+      onSaved(savedProfile)
+      setIsDialogOpen(false)
+    },
   })
 
-  const summaryItems = [
-    getOptionLabel(filingStatusOptions, profile?.filingStatus),
-    getOptionLabel(
-      federalTaxResidenceOptions,
-      profile?.federalTaxResidence,
-    ),
-    getOptionLabel(visaCategoryOptions, profile?.visaCategory),
-    profile?.homeState ? `Home ${profile.homeState}` : undefined,
-    profile?.workState ? `Work ${profile.workState}` : undefined,
-  ].filter(Boolean)
-
-  const isReady = Boolean(
-    profile?.filingStatus
-    && profile?.federalTaxResidence,
+  const filingStatusLabel = getOptionLabel(filingStatusOptions, profile?.filingStatus)
+  const federalResidenceLabel = getOptionLabel(
+    federalTaxResidenceOptions,
+    profile?.federalTaxResidence,
   )
+  const visaCategoryLabel = getOptionLabel(visaCategoryOptions, profile?.visaCategory)
+  const homeStateLabel = getStateLabel(profile?.homeState) ?? profile?.homeState
+  const workStateLabel = getStateLabel(profile?.workState) ?? profile?.workState
+  const isReady = Boolean(profile?.filingStatus && profile?.federalTaxResidence)
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
@@ -70,17 +110,62 @@ export function TaxProfileCard({
               Personal information
             </h3>
             <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Keep filing status, federal tax identity, visa context, and default states inside this tax year.
+              Keep filing status, federal tax identity, visa context, and state defaults inside this tax year workspace.
             </p>
           </div>
-          <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-            {isReady ? 'Profile ready' : 'Needs setup'}
+
+          <div className="flex items-center gap-2">
+            <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              {isReady ? 'Profile ready' : 'Needs setup'}
+            </div>
+            <Button
+              className="shrink-0"
+              onClick={() => setIsDialogOpen(true)}
+              type="button"
+              variant="outline"
+            >
+              <PencilLine />
+              {profile ? 'Edit details' : 'Set up profile'}
+            </Button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-0 xl:grid-cols-[minmax(0,1.3fr)_22rem]">
-        <div className="border-b border-slate-200 px-5 py-5 xl:border-r xl:border-b-0 dark:border-slate-800">
+      <div>
+        <SummaryRow
+          label="Filing status"
+          supporting="Controls the baseline federal estimate."
+          value={filingStatusLabel ?? 'Not set'}
+        />
+        <SummaryRow
+          label="Federal tax identity"
+          supporting="Used for the current-year estimate and withholding defaults."
+          value={federalResidenceLabel ?? 'Not set'}
+        />
+        <SummaryRow
+          label="Visa context"
+          supporting="Feeds FICA exemption defaults and later treaty logic."
+          value={visaCategoryLabel ?? 'No visa-specific override'}
+        />
+        <SummaryRow
+          label="State defaults"
+          supporting="Used as default sourcing and residency context until row-level overrides are added."
+          value={[
+            homeStateLabel !== undefined ? `Home ${homeStateLabel}` : undefined,
+            workStateLabel !== undefined ? `Work ${workStateLabel}` : undefined,
+          ].filter(Boolean).join(' • ') || 'No default states set'}
+        />
+      </div>
+
+      <Dialog onOpenChange={setIsDialogOpen} open={isDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update personal information</DialogTitle>
+            <DialogDescription>
+              These values are saved to the current tax year and drive withholding defaults, filing assumptions, and section summaries.
+            </DialogDescription>
+          </DialogHeader>
+
           <form
             className="space-y-5"
             onSubmit={(event) => {
@@ -100,25 +185,27 @@ export function TaxProfileCard({
               >
                 {field => (
                   <Field data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
-                    <FieldLabel htmlFor="tax-profile-filing-status">
-                      Filing status
-                    </FieldLabel>
+                    <FieldLabel>Filing status</FieldLabel>
                     <Select
-                      aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
-                      id="tax-profile-filing-status"
-                      onBlur={field.handleBlur}
-                      onChange={event =>
-                        field.handleChange(
-                          event.target.value as TaxProfileFormValues['filingStatus'],
-                        )}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          field.handleBlur()
+                        }
+                      }}
+                      onValueChange={value =>
+                        field.handleChange(value as TaxProfileFormValues['filingStatus'])}
                       value={field.state.value}
                     >
-                      <option value="">Select a filing status</option>
-                      {filingStatusOptions.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
+                      <SelectTrigger aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
+                        <SelectValue placeholder="Select a filing status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filingStatusOptions.map(option => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                     <FieldDescription>
                       This is the baseline filing posture for the year.
@@ -138,28 +225,30 @@ export function TaxProfileCard({
               >
                 {field => (
                   <Field data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
-                    <FieldLabel htmlFor="tax-profile-federal-tax-residence">
-                      Federal tax residency
-                    </FieldLabel>
+                    <FieldLabel>Federal tax residency</FieldLabel>
                     <Select
-                      aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
-                      id="tax-profile-federal-tax-residence"
-                      onBlur={field.handleBlur}
-                      onChange={event =>
-                        field.handleChange(
-                          event.target.value as TaxProfileFormValues['federalTaxResidence'],
-                        )}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          field.handleBlur()
+                        }
+                      }}
+                      onValueChange={value =>
+                        field.handleChange(value as TaxProfileFormValues['federalTaxResidence'])}
                       value={field.state.value}
                     >
-                      <option value="">Select a federal tax status</option>
-                      {federalTaxResidenceOptions.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
+                      <SelectTrigger aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
+                        <SelectValue placeholder="Select a federal tax status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {federalTaxResidenceOptions.map(option => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                     <FieldDescription>
-                      Used for the current year estimate until timeline-specific rules are modeled.
+                      Used for the current year estimate and payroll defaults.
                     </FieldDescription>
                     <FieldError errors={field.state.meta.errors} />
                   </Field>
@@ -169,27 +258,30 @@ export function TaxProfileCard({
               <form.Field name="visaCategory">
                 {field => (
                   <Field>
-                    <FieldLabel htmlFor="tax-profile-visa-category">
-                      Visa category
-                    </FieldLabel>
+                    <FieldLabel>Visa category</FieldLabel>
                     <Select
-                      id="tax-profile-visa-category"
-                      onBlur={field.handleBlur}
-                      onChange={event =>
-                        field.handleChange(
-                          event.target.value as TaxProfileFormValues['visaCategory'],
-                        )}
+                      onOpenChange={(open) => {
+                        if (!open) {
+                          field.handleBlur()
+                        }
+                      }}
+                      onValueChange={value =>
+                        field.handleChange(value as TaxProfileFormValues['visaCategory'])}
                       value={field.state.value}
                     >
-                      <option value="">Select if relevant</option>
-                      {visaCategoryOptions.map(option => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select if relevant" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {visaCategoryOptions.map(option => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
                     </Select>
                     <FieldDescription>
-                      Capture visa context now so later treaty or exempt-individual logic has a place to start.
+                      F-1 and J-1 can affect wage withholding defaults for nonresidents.
                     </FieldDescription>
                   </Field>
                 )}
@@ -208,20 +300,18 @@ export function TaxProfileCard({
               >
                 {field => (
                   <Field data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
-                    <FieldLabel htmlFor="tax-profile-home-state">
-                      Home state
-                    </FieldLabel>
-                    <Input
-                      aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
-                      id="tax-profile-home-state"
-                      maxLength={2}
-                      onBlur={field.handleBlur}
-                      onChange={event => field.handleChange(event.target.value)}
-                      placeholder="IL"
+                    <FieldLabel>Home state</FieldLabel>
+                    <OptionCombobox
+                      onChange={(value) => {
+                        field.handleChange(value)
+                        field.handleBlur()
+                      }}
+                      options={usStateOptions}
+                      placeholder="Search a state"
                       value={field.state.value}
                     />
                     <FieldDescription>
-                      Two-letter state or territory code for where you primarily live.
+                      Primary resident state for the year.
                     </FieldDescription>
                     <FieldError errors={field.state.meta.errors} />
                   </Field>
@@ -241,20 +331,18 @@ export function TaxProfileCard({
               >
                 {field => (
                   <Field data-invalid={field.state.meta.isTouched && !field.state.meta.isValid}>
-                    <FieldLabel htmlFor="tax-profile-work-state">
-                      Work state
-                    </FieldLabel>
-                    <Input
-                      aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
-                      id="tax-profile-work-state"
-                      maxLength={2}
-                      onBlur={field.handleBlur}
-                      onChange={event => field.handleChange(event.target.value)}
-                      placeholder="GA"
+                    <FieldLabel>Work state</FieldLabel>
+                    <OptionCombobox
+                      onChange={(value) => {
+                        field.handleChange(value)
+                        field.handleBlur()
+                      }}
+                      options={usStateOptions}
+                      placeholder="Search a state"
                       value={field.state.value}
                     />
                     <FieldDescription>
-                      Used as a default sourcing state until event-level sourcing overrides it.
+                      Default work-state sourcing for wage entries.
                     </FieldDescription>
                     <FieldError errors={field.state.meta.errors} />
                   </Field>
@@ -262,90 +350,50 @@ export function TaxProfileCard({
               </form.Field>
             </FieldGroup>
 
-            {saveMessage !== null
-              ? (
-                  <Alert className="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-200">
-                    <CircleCheck />
-                    <AlertTitle>Profile saved</AlertTitle>
-                    <AlertDescription className="text-emerald-800 dark:text-emerald-200">
-                      {saveMessage}
-                    </AlertDescription>
-                  </Alert>
-                )
-              : null}
-
             {submissionError !== null
               ? (
                   <Alert variant="destructive">
                     <TriangleAlert />
-                    <AlertTitle>Could not save tax profile</AlertTitle>
+                    <AlertTitle>Could not save personal information</AlertTitle>
                     <AlertDescription>{submissionError}</AlertDescription>
                   </Alert>
                 )
               : null}
 
-            <form.Subscribe
-              selector={state => ({
-                canSubmit: state.canSubmit,
-                isSubmitting: state.isSubmitting,
-              })}
-            >
-              {state => (
-                <Button
-                  className="min-w-[12rem]"
-                  disabled={!state.canSubmit || state.isSubmitting}
-                  type="submit"
-                >
-                  {state.isSubmitting
-                    ? (
-                        <>
-                          <LoaderCircle className="animate-spin" data-icon="inline-start" />
-                          Saving…
-                        </>
-                      )
-                    : (
-                        <>
-                          <Save data-icon="inline-start" />
-                          Save profile
-                        </>
-                      )}
-                </Button>
-              )}
-            </form.Subscribe>
-          </form>
-        </div>
-
-        <aside className="space-y-4 bg-slate-50/70 px-5 py-5 dark:bg-slate-900/40">
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-950/70">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              Current profile summary
-            </p>
-            {summaryItems.length > 0
+            {saveMessage !== null
               ? (
-                  <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700 dark:text-slate-200">
-                    {summaryItems.map(item => (
-                      <li className="break-words" key={item}>
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
+                  <Alert>
+                    <CircleCheck />
+                    <AlertTitle>Saved</AlertTitle>
+                    <AlertDescription>{saveMessage}</AlertDescription>
+                  </Alert>
                 )
-              : (
-                  <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                    No year-specific assumptions saved yet.
-                  </p>
-                )}
-          </div>
+              : null}
 
-          <Alert className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-100">
-            <ScrollText />
-            <AlertTitle>Year-scoped defaults</AlertTitle>
-            <AlertDescription>
-              These values seed the estimate for this filing year until residency periods and event-level sourcing add more detail.
-            </AlertDescription>
-          </Alert>
-        </aside>
-      </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                <ScrollText className="size-4" />
+                Saved to this tax year only.
+              </div>
+              <Button disabled={form.state.isSubmitting} type="submit">
+                {form.state.isSubmitting
+                  ? (
+                      <>
+                        <LoaderCircle className="animate-spin" />
+                        Saving…
+                      </>
+                    )
+                  : (
+                      <>
+                        <Save />
+                        Save personal information
+                      </>
+                    )}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

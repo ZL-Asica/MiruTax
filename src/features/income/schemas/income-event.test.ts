@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  buildCreateIncomeEventInput,
+  deriveCapitalGainsCategory,
+  getDefaultFicaExemption,
+  getEmploymentTaxDefaults,
+} from './income-event'
+
+describe('income event helpers', () => {
+  it('defaults FICA exemption only for NRA students and exchange visitors', () => {
+    expect(getDefaultFicaExemption({
+      federalTaxResidence: 'nra',
+      visaCategory: 'f1',
+    })).toBe(true)
+
+    expect(getDefaultFicaExemption({
+      federalTaxResidence: 'ra',
+      visaCategory: 'f1',
+    })).toBe(false)
+  })
+
+  it('derives short-term versus long-term capital gains from dates', () => {
+    expect(deriveCapitalGainsCategory(
+      new Date('2025-01-02T12:00:00.000Z'),
+      new Date('2025-12-31T12:00:00.000Z'),
+    )).toBe('short-term-capital-gains')
+
+    expect(deriveCapitalGainsCategory(
+      new Date('2024-01-01T12:00:00.000Z'),
+      new Date('2025-02-01T12:00:00.000Z'),
+    )).toBe('long-term-capital-gains')
+  })
+
+  it('calculates employment withholding defaults from profile and state context', () => {
+    const result = getEmploymentTaxDefaults({
+      amountCents: 2_000_00,
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'ra',
+        visaCategory: 'none',
+      },
+      sourceState: 'IL',
+      isFicaExempt: false,
+    })
+
+    expect(result.federalWithholdingCents).toBe(34000)
+    expect(result.stateWithholdingCents).toBe(9500)
+    expect(result.socialSecurityTaxCents).toBe(12400)
+    expect(result.medicareTaxCents).toBe(2900)
+    expect(result.isFicaExempt).toBe(false)
+  })
+
+  it('uses calculated payroll defaults unless the user overrides them', () => {
+    const result = buildCreateIncomeEventInput({
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'ra',
+        visaCategory: 'none',
+      },
+      values: {
+        entryType: 'employment',
+        amount: 2_000_00,
+        eventDate: new Date('2025-01-15T12:00:00.000Z'),
+        acquiredDate: undefined,
+        sourceState: 'IL',
+        taxExemptInterest: false,
+        qualifiedDividendAmount: undefined,
+        federalWithholding: 100_00,
+        stateWithholding: 50_00,
+        socialSecurityTax: 0,
+        medicareTax: 0,
+        overrideCalculatedTaxes: false,
+        isFicaExempt: false,
+        description: 'Payroll',
+        notes: undefined,
+      },
+    })
+
+    expect(result.category).toBe('salary')
+    expect(result.federalWithholdingCents).toBe(34000)
+    expect(result.stateWithholdingCents).toBe(9500)
+    expect(result.socialSecurityTaxCents).toBe(12400)
+    expect(result.medicareTaxCents).toBe(2900)
+  })
+
+  it('keeps explicit manual overrides for employment entries', () => {
+    const result = buildCreateIncomeEventInput({
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'nra',
+        visaCategory: 'f1',
+      },
+      values: {
+        entryType: 'employment',
+        amount: 2_000_00,
+        eventDate: new Date('2025-01-15T12:00:00.000Z'),
+        acquiredDate: undefined,
+        sourceState: 'IL',
+        taxExemptInterest: false,
+        qualifiedDividendAmount: undefined,
+        federalWithholding: 210_00,
+        stateWithholding: 80_00,
+        socialSecurityTax: 0,
+        medicareTax: 0,
+        overrideCalculatedTaxes: true,
+        isFicaExempt: true,
+        description: 'Payroll',
+        notes: undefined,
+      },
+    })
+
+    expect(result.federalWithholdingCents).toBe(21000)
+    expect(result.stateWithholdingCents).toBe(8000)
+    expect(result.socialSecurityTaxCents).toBe(0)
+    expect(result.isFicaExempt).toBe(true)
+  })
+
+  it('maps combined interest, dividends, and capital gains into tax-aware records', () => {
+    const interest = buildCreateIncomeEventInput({
+      profile: {
+        federalTaxResidence: 'nra',
+      },
+      values: {
+        entryType: 'interest',
+        amount: 500_00,
+        eventDate: new Date('2025-03-01T12:00:00.000Z'),
+        acquiredDate: undefined,
+        sourceState: undefined,
+        taxExemptInterest: true,
+        qualifiedDividendAmount: undefined,
+        federalWithholding: undefined,
+        stateWithholding: undefined,
+        socialSecurityTax: undefined,
+        medicareTax: undefined,
+        overrideCalculatedTaxes: false,
+        isFicaExempt: false,
+        description: 'Savings account',
+        notes: undefined,
+      },
+    })
+
+    const dividends = buildCreateIncomeEventInput({
+      profile: null,
+      values: {
+        entryType: 'dividends',
+        amount: 1_000_00,
+        eventDate: new Date('2025-03-01T12:00:00.000Z'),
+        acquiredDate: undefined,
+        sourceState: undefined,
+        taxExemptInterest: false,
+        qualifiedDividendAmount: 300_00,
+        federalWithholding: undefined,
+        stateWithholding: undefined,
+        socialSecurityTax: undefined,
+        medicareTax: undefined,
+        overrideCalculatedTaxes: false,
+        isFicaExempt: false,
+        description: 'Brokerage',
+        notes: undefined,
+      },
+    })
+
+    const gain = buildCreateIncomeEventInput({
+      profile: null,
+      values: {
+        entryType: 'capital-gains',
+        amount: 2_000_00,
+        eventDate: new Date('2025-07-01T12:00:00.000Z'),
+        acquiredDate: new Date('2023-05-01T12:00:00.000Z'),
+        sourceState: undefined,
+        taxExemptInterest: false,
+        qualifiedDividendAmount: undefined,
+        federalWithholding: undefined,
+        stateWithholding: undefined,
+        socialSecurityTax: undefined,
+        medicareTax: undefined,
+        overrideCalculatedTaxes: false,
+        isFicaExempt: false,
+        description: 'Stock sale',
+        notes: undefined,
+      },
+    })
+
+    expect(interest.category).toBe('tax-exempt-interest')
+    expect(dividends.category).toBe('dividends')
+    expect(dividends.qualifiedDividendAmountCents).toBe(30000)
+    expect(gain.category).toBe('long-term-capital-gains')
+  })
+})

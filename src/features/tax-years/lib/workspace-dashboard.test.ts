@@ -41,7 +41,7 @@ describe('workspace dashboard model', () => {
       ['income', 'not-started', 'No entries'],
       ['adjustments', 'not-started', 'No deductions'],
       ['credits', 'not-started', 'No credits'],
-      ['state', 'not-started', 'No state data'],
+      ['state', 'not-started', 'No payments'],
       ['review', 'locked', 'More inputs needed'],
       ['filing', 'locked', 'Locked until review'],
     ])
@@ -78,11 +78,11 @@ describe('workspace dashboard model', () => {
     )
     expect(result.sections.map(section => [section.id, section.status, section.countLabel])).toEqual([
       ['overview', 'needs-attention', '3/6 workflow sections'],
-      ['personal-info', 'complete', 'Profile set'],
+      ['personal-info', 'needs-attention', '1 warning'],
       ['income', 'complete', '4 entries'],
       ['adjustments', 'complete', '1 item'],
       ['credits', 'not-started', 'No credits'],
-      ['state', 'needs-attention', '1 warning'],
+      ['state', 'complete', '1 payment'],
       ['review', 'needs-attention', '1 warning'],
       ['filing', 'locked', 'Locked until review'],
     ])
@@ -115,6 +115,12 @@ describe('workspace dashboard model', () => {
       tone: 'positive',
     })
     expect(result.summary.filingStateLabel).toBe('Filed')
+    expect(result.sections.find(section => section.id === 'personal-info')?.countLabel).toBe(
+      '2 timeline rows • Profile set',
+    )
+    expect(result.sections.find(section => section.id === 'state')?.countLabel).toBe(
+      '3 payments',
+    )
     expect(result.sections.find(section => section.id === 'review')?.status).toBe('complete')
     expect(result.sections.find(section => section.id === 'filing')?.status).toBe('complete')
     expect(result.nextActionItems).toEqual([])

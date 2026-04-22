@@ -180,7 +180,16 @@ export const incomeEvent = sqliteTable('income_event', {
   category: text('category', { enum: incomeCategoryValues }).notNull(),
   amountCents: integer('amount_cents').notNull(),
   eventDate: integer('event_date', { mode: 'timestamp_ms' }).notNull(),
+  acquiredDate: integer('acquired_date', { mode: 'timestamp_ms' }),
   sourceState: text('source_state'),
+  qualifiedDividendAmountCents: integer('qualified_dividend_amount_cents'),
+  federalWithholdingCents: integer('federal_withholding_cents'),
+  stateWithholdingCents: integer('state_withholding_cents'),
+  socialSecurityTaxCents: integer('social_security_tax_cents'),
+  medicareTaxCents: integer('medicare_tax_cents'),
+  isFicaExempt: integer('is_fica_exempt', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   description: text('description'),
   notes: text('notes'),
   createdAt,

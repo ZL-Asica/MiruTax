@@ -13,12 +13,12 @@ export const workspaceSectionIds = [
 
 export type WorkspaceSectionId = (typeof workspaceSectionIds)[number]
 
-export type WorkspaceSectionStatus =
-  | 'complete'
-  | 'in-progress'
-  | 'needs-attention'
-  | 'not-started'
-  | 'locked'
+export type WorkspaceSectionStatus
+  = | 'complete'
+    | 'in-progress'
+    | 'needs-attention'
+    | 'not-started'
+    | 'locked'
 
 export interface WorkspaceSidebarSection {
   id: WorkspaceSectionId
@@ -80,11 +80,11 @@ const federalResidenceLabels = {
 } as const
 
 const visaLabels = {
-  'none': 'No visa',
-  'f1': 'F-1 visa',
-  'j1': 'J-1 visa',
-  'h1b': 'H-1B visa',
-  'other': 'Other visa',
+  none: 'No visa',
+  f1: 'F-1 visa',
+  j1: 'J-1 visa',
+  h1b: 'H-1B visa',
+  other: 'Other visa',
 } as const
 
 export function getWorkspaceSection(
@@ -130,15 +130,15 @@ function getIdentitySummary(profile: TaxProfileRecord | null | undefined) {
       : 'Federal tax status not set',
   ]
 
-  if (profile?.visaCategory && profile.visaCategory !== 'none') {
+  if (profile?.visaCategory !== undefined && profile.visaCategory !== 'none') {
     parts.push(visaLabels[profile.visaCategory])
   }
 
-  if (profile?.homeState) {
+  if (profile?.homeState !== undefined && profile.homeState.length > 0) {
     parts.push(`Home ${profile.homeState}`)
   }
 
-  if (profile?.workState) {
+  if (profile?.workState !== undefined && profile.workState.length > 0) {
     parts.push(`Work ${profile.workState}`)
   }
 
@@ -162,9 +162,7 @@ export function buildWorkspaceDashboard({
     profile?.filingStatus && profile?.federalTaxResidence,
   )
   const paymentCount = federalPaymentCount + statePaymentCount
-  const hasStateInputs = residencyCount > 0
-    || statePaymentCount > 0
-    || Boolean(profile?.homeState)
+  const residencyReady = residencyCount > 0 || Boolean(profile?.homeState)
     || Boolean(profile?.workState)
   const reviewReady = profileReady
     && incomeCount > 0
@@ -172,11 +170,11 @@ export function buildWorkspaceDashboard({
   const filingReady = reviewReady && unsupportedItemCount === 0
 
   const workflowCompletionFlags = [
-    profileReady,
+    profileReady && timelineWarningCount === 0,
     incomeCount > 0,
     deductionCount > 0,
     creditCount > 0,
-    hasStateInputs && timelineWarningCount === 0,
+    paymentCount > 0,
     reviewReady,
   ]
 
@@ -201,9 +199,23 @@ export function buildWorkspaceDashboard({
       id: 'personal-info',
       label: 'Personal info',
       shortLabel: 'Profile',
-      description: 'Filing status, federal tax identity, visa, and default states.',
-      status: profileReady ? 'complete' : 'not-started',
-      countLabel: profileReady ? 'Profile set' : 'Needs setup',
+      description: 'Filing status, visa, default states, and residency timeline.',
+      status:
+        timelineWarningCount > 0
+          ? 'needs-attention'
+          : profileReady && residencyReady
+            ? 'complete'
+            : profileReady
+              ? 'in-progress'
+              : 'not-started',
+      countLabel:
+        timelineWarningCount > 0
+          ? pluralize(timelineWarningCount, 'warning')
+          : residencyCount > 0
+            ? `${pluralize(residencyCount, 'timeline row')} • Profile set`
+            : profileReady
+              ? 'Profile set'
+              : 'Needs setup',
     },
     {
       id: 'income',
@@ -237,25 +249,14 @@ export function buildWorkspaceDashboard({
     },
     {
       id: 'state',
-      label: 'State & residency',
-      shortLabel: 'State',
-      description: 'Residency periods and state/federal tax payment tracking.',
-      status:
-        timelineWarningCount > 0
-          ? 'needs-attention'
-          : hasStateInputs
-              ? 'complete'
-              : paymentCount > 0
-                  ? 'in-progress'
-                  : 'not-started',
+      label: 'Tax payments',
+      shortLabel: 'Payments',
+      description: 'Federal and state withholding plus estimated payments.',
+      status: paymentCount > 0 ? 'complete' : 'not-started',
       countLabel:
-        timelineWarningCount > 0
-          ? pluralize(timelineWarningCount, 'warning')
-          : residencyCount > 0
-            ? pluralize(residencyCount, 'period')
-            : paymentCount > 0
-              ? pluralize(paymentCount, 'payment')
-              : 'No state data',
+        paymentCount > 0
+          ? pluralize(paymentCount, 'payment')
+          : 'No payments',
     },
     {
       id: 'review',
@@ -304,10 +305,10 @@ export function buildWorkspaceDashboard({
     : !profileReady && incomeCount === 0
         ? 'Setup needed'
         : timelineWarningCount > 0 || unsupportedItemCount > 0
-            ? 'Needs review'
-            : filingReady
-                ? 'Ready for filing'
-                : 'In progress'
+          ? 'Needs review'
+          : filingReady
+            ? 'Ready for filing'
+            : 'In progress'
 
   const nextActionItems = sections
     .filter(section =>
