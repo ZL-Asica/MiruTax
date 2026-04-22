@@ -1,3 +1,5 @@
+import * as React from "react"
+
 import {
   Combobox,
   ComboboxContent,
@@ -6,12 +8,12 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/shared/ui/combobox"
-
-interface OptionComboboxOption {
-  label: string
-  value: string
-  searchTerms?: string[]
-}
+import {
+  matchesOptionComboboxQuery,
+  resolveOptionComboboxOpenChange,
+  shouldOpenOptionComboboxFromInputClick,
+  type OptionComboboxOption,
+} from "@/shared/ui/option-combobox.logic"
 
 interface OptionComboboxProps {
   options: OptionComboboxOption[]
@@ -28,27 +30,18 @@ export function OptionCombobox({
   placeholder,
   disabled = false,
 }: OptionComboboxProps) {
+  const [open, setOpen] = React.useState(false)
   const selectedOption = options.find(option => option.value === value) ?? null
 
   return (
     <Combobox
       autoHighlight
-      filter={(option, query) => {
-        const normalizedQuery = query.trim().toLowerCase()
-
-        if (normalizedQuery.length === 0) {
-          return true
-        }
-
-        return [
-          option.label,
-          option.value,
-          ...(option.searchTerms ?? []),
-        ].some(term => term.toLowerCase().includes(normalizedQuery))
-      }}
+      open={open}
+      filter={matchesOptionComboboxQuery}
       items={options}
       itemToStringLabel={option => option?.label ?? ''}
       itemToStringValue={option => option?.value ?? ''}
+      onOpenChange={nextOpen => setOpen(resolveOptionComboboxOpenChange(disabled, nextOpen))}
       onValueChange={(option) => {
         onChange(option?.value ?? "")
       }}
@@ -56,6 +49,11 @@ export function OptionCombobox({
     >
       <ComboboxInput
         disabled={disabled}
+        onWrapperClick={() => {
+          if (shouldOpenOptionComboboxFromInputClick(disabled)) {
+            setOpen(true)
+          }
+        }}
         placeholder={placeholder}
         showClear={value.length > 0}
       />

@@ -56,10 +56,12 @@ function ComboboxInput({
   className,
   children,
   disabled = false,
+  onWrapperClick,
   showTrigger = true,
   showClear = false,
   ...props
 }: ComboboxPrimitive.Input.Props & {
+  onWrapperClick?: () => void
   showTrigger?: boolean
   showClear?: boolean
 }) {
@@ -69,6 +71,14 @@ function ComboboxInput({
         'w-full overflow-hidden rounded-xl bg-background dark:bg-input/30',
         className,
       )}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("button")) {
+          return
+        }
+
+        event.currentTarget.querySelector<HTMLInputElement>("input")?.focus()
+        onWrapperClick?.()
+      }}
     >
       <ComboboxPrimitive.Input
         render={<InputGroupInput disabled={disabled} />}
@@ -81,7 +91,7 @@ function ComboboxInput({
             variant="ghost"
             asChild
             data-slot="input-group-button"
-            className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+            className="data-pressed:bg-transparent"
             disabled={disabled}
           >
             <ComboboxTrigger />
@@ -121,7 +131,7 @@ function ComboboxContent({
           data-slot="combobox-content"
           data-chips={!!anchor}
           className={cn(
-            'group/combobox-content relative max-h-80 min-w-[var(--anchor-width)] max-w-[min(var(--available-width),28rem)] overflow-y-auto overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[chips=true]:min-w-(--anchor-width) data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+            'group/combobox-content relative min-w-[var(--anchor-width)] max-w-[min(var(--available-width),28rem)] overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[chips=true]:min-w-(--anchor-width) data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
             className
           )}
           {...props}
@@ -136,7 +146,7 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
     <ComboboxPrimitive.List
       data-slot="combobox-list"
       className={cn(
-        'scroll-py-1 p-1 touch-pan-y data-empty:p-0',
+        'max-h-80 overflow-y-auto overscroll-contain scroll-py-1 p-1 touch-pan-y data-empty:p-0',
         className
       )}
       {...props}
