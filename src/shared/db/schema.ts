@@ -99,3 +99,43 @@ export const taxYear = sqliteTable('tax_year', {
   uniqueIndex('tax_year_user_year_unique').on(table.userId, table.year),
   index('tax_year_user_id_idx').on(table.userId),
 ])
+
+export const filingStatusValues = [
+  'single',
+  'married-joint',
+  'married-separate',
+  'head-of-household',
+  'qualifying-surviving-spouse',
+] as const
+
+export const federalTaxResidenceValues = [
+  'nra',
+  'ra',
+  'us-citizen',
+  'pr-resident',
+] as const
+
+export const visaCategoryValues = [
+  'none',
+  'f1',
+  'j1',
+  'h1b',
+  'other',
+] as const
+
+export const taxProfile = sqliteTable('tax_profile', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  filingStatus: text('filing_status', { enum: filingStatusValues }),
+  federalTaxResidence: text('federal_tax_residence', {
+    enum: federalTaxResidenceValues,
+  }),
+  visaCategory: text('visa_category', { enum: visaCategoryValues }),
+  homeState: text('home_state'),
+  workState: text('work_state'),
+  createdAt,
+  updatedAt,
+}, table => [
+  index('tax_profile_user_id_idx').on(table.userId),
+])

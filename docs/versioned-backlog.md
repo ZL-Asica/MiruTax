@@ -34,12 +34,16 @@ Target outcome:
 - one user can track a full tax year, record what they already paid, and see a
   rough projected refund or amount due with explicit assumptions
 
+Completed on active feature branches:
+
+- taxpayer profile defaults
+  - filing status assumption
+  - federal tax residence assumption
+  - visa category default
+  - default home and work state settings
+
 Remaining features:
 
-- taxpayer profile
-  - filing status assumptions
-  - NRA, RA, PR, US citizen, and exempt-individual inputs
-  - default home and work state settings
 - residency timeline
   - federal tax status periods
   - state residency periods

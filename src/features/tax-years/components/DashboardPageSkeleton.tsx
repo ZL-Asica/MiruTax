@@ -19,17 +19,33 @@ export function DashboardPageSkeleton() {
         </Card>
 
         <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-          <Card className="bg-white/88">
-            <CardHeader className="gap-3">
-              <Skeleton className="h-6 w-28 rounded-full" />
-              <Skeleton className="h-8 w-2/3" />
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <Skeleton className="h-24 w-full rounded-[1.5rem]" />
-              <Skeleton className="h-24 w-full rounded-[1.5rem]" />
-              <Skeleton className="h-11 w-full rounded-full" />
-            </CardContent>
-          </Card>
+          <div className="flex flex-col gap-6">
+            <Card className="bg-white/88">
+              <CardHeader className="gap-3">
+                <Skeleton className="h-6 w-36 rounded-full" />
+                <Skeleton className="h-8 w-2/3" />
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Skeleton className="h-10 w-full rounded-xl" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+                <Skeleton className="h-11 w-full rounded-full" />
+              </CardContent>
+            </Card>
+
+            <Card className="bg-white/88">
+              <CardHeader className="gap-3">
+                <Skeleton className="h-6 w-28 rounded-full" />
+                <Skeleton className="h-8 w-2/3" />
+              </CardHeader>
+              <CardContent className="flex flex-col gap-4">
+                <Skeleton className="h-24 w-full rounded-[1.5rem]" />
+                <Skeleton className="h-24 w-full rounded-[1.5rem]" />
+                <Skeleton className="h-11 w-full rounded-full" />
+              </CardContent>
+            </Card>
+          </div>
 
           <Card className="bg-slate-950">
             <CardHeader className="gap-3">

@@ -1,15 +1,17 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { getCurrentSession } from '@/features/auth/server/get-current-session.functions'
+import { getTaxProfileFn } from '@/features/profile/server/get-tax-profile.functions'
 import { DashboardPage } from '@/features/tax-years/components/DashboardPage'
 import { DashboardPageSkeleton } from '@/features/tax-years/components/DashboardPageSkeleton'
 import { listTaxYearsFn } from '@/features/tax-years/server/list-tax-years.functions'
 
 export const Route = createFileRoute('/_authed/dashboard')({
   loader: async () => {
-    const [session, taxYears] = await Promise.all([
+    const [session, taxYears, profile] = await Promise.all([
       getCurrentSession(),
       listTaxYearsFn(),
+      getTaxProfileFn(),
     ])
 
     if (!session) {
@@ -17,6 +19,7 @@ export const Route = createFileRoute('/_authed/dashboard')({
     }
 
     return {
+      profile,
       session,
       taxYears,
     }
@@ -27,10 +30,11 @@ export const Route = createFileRoute('/_authed/dashboard')({
 })
 
 function DashboardRoute() {
-  const { session, taxYears } = Route.useLoaderData()
+  const { profile, session, taxYears } = Route.useLoaderData()
 
   return (
     <DashboardPage
+      profile={profile}
       taxYears={taxYears}
       userEmail={session.user.email}
       userName={session.user.name}
