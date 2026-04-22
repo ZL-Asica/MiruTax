@@ -4,14 +4,6 @@ import { AlertTriangle, Calculator, CircleAlert } from 'lucide-react'
 
 import { formatCurrencyFromCents } from '@/shared/lib/formatters'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
-import { Badge } from '@/shared/ui/badge'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/ui/card'
 
 interface ProjectionSummaryCardProps {
   projection: ProjectionSummary
@@ -23,72 +15,74 @@ export function ProjectionSummaryCard({
   timelineWarnings,
 }: ProjectionSummaryCardProps) {
   return (
-    <Card className="border-white/60 bg-white/92 shadow-lg shadow-slate-950/5">
-      <CardHeader className="gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-2">
-            <Badge className="w-fit rounded-full" variant="secondary">
-              Projection v1
-            </Badge>
-            <CardTitle>Rough liability and refund preview</CardTitle>
+    <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <h3 className="text-lg font-semibold text-slate-950 dark:text-slate-50">
+              Review estimate
+            </h3>
+            <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+              This planning estimate is intentionally explicit about assumptions, missing data, and unsupported scenarios.
+            </p>
           </div>
-          <Badge className="rounded-full" variant="outline">
-            <Calculator data-icon="inline-start" />
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+            <Calculator className="size-3.5" />
             {formatCurrencyFromCents(projection.projectedRefundOrDueCents)}
-          </Badge>
-        </div>
-        <CardDescription>
-          This version is intentionally rough. It shows the estimate, the
-          assumptions feeding it, and unsupported cases instead of hiding them.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Projected liability</p>
-            <p className="mt-2 text-2xl font-semibold">
-              {formatCurrencyFromCents(projection.projectedTotalLiabilityCents)}
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              Federal
-              {' '}
-              {formatCurrencyFromCents(projection.projectedFederalLiabilityCents)}
-              {' '}
-              + state
-              {' '}
-              {formatCurrencyFromCents(projection.projectedStateLiabilityCents)}
-            </p>
-          </div>
-
-          <div className="rounded-3xl border border-slate-200 bg-slate-50 p-4">
-            <p className="text-sm text-slate-500">Taxes already recorded</p>
-            <p className="mt-2 text-2xl font-semibold">
-              {formatCurrencyFromCents(
-                projection.federalPaymentsCents + projection.statePaymentsCents,
-              )}
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              Federal
-              {' '}
-              {formatCurrencyFromCents(projection.federalPaymentsCents)}
-              {' '}
-              + state
-              {' '}
-              {formatCurrencyFromCents(projection.statePaymentsCents)}
-            </p>
           </div>
         </div>
+      </div>
 
+      <div className="grid gap-4 px-5 py-5 md:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60">
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+            Projected liability
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-slate-50">
+            {formatCurrencyFromCents(projection.projectedTotalLiabilityCents)}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Federal
+            {' '}
+            {formatCurrencyFromCents(projection.projectedFederalLiabilityCents)}
+            {' '}
+            + state
+            {' '}
+            {formatCurrencyFromCents(projection.projectedStateLiabilityCents)}
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-900/60">
+          <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+            Payments already tracked
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-slate-950 dark:text-slate-50">
+            {formatCurrencyFromCents(
+              projection.federalPaymentsCents + projection.statePaymentsCents,
+            )}
+          </p>
+          <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            Federal
+            {' '}
+            {formatCurrencyFromCents(projection.federalPaymentsCents)}
+            {' '}
+            + state
+            {' '}
+            {formatCurrencyFromCents(projection.statePaymentsCents)}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4 px-5 pb-5">
         {timelineWarnings.length > 0
           ? (
               <Alert variant="destructive">
                 <AlertTriangle />
-                <AlertTitle>Timeline guardrails</AlertTitle>
+                <AlertTitle>Timeline warnings</AlertTitle>
                 <AlertDescription>
                   <ul className="space-y-1">
                     {timelineWarnings.map(warning => (
-                      <li key={warning}>{warning}</li>
+                      <li className="break-words" key={warning}>{warning}</li>
                     ))}
                   </ul>
                 </AlertDescription>
@@ -98,13 +92,13 @@ export function ProjectionSummaryCard({
 
         {projection.unsupportedItems.length > 0
           ? (
-              <Alert>
+              <Alert className="border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100">
                 <CircleAlert />
                 <AlertTitle>Unsupported items still present</AlertTitle>
                 <AlertDescription>
                   <ul className="space-y-1">
                     {projection.unsupportedItems.map(item => (
-                      <li key={item}>{item}</li>
+                      <li className="break-words" key={item}>{item}</li>
                     ))}
                   </ul>
                 </AlertDescription>
@@ -112,25 +106,26 @@ export function ProjectionSummaryCard({
             )
           : null}
 
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50/80 p-4">
-          <p className="text-sm font-medium text-slate-700">Assumption trace</p>
-          <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-4 dark:border-slate-700 dark:bg-slate-900/50">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+            Assumption trace
+          </p>
+          <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
             {projection.assumptions.map(item => (
-              <li key={item}>{item}</li>
+              <li className="break-words" key={item}>{item}</li>
             ))}
           </ul>
         </div>
 
-        <Alert className="border-amber-200 bg-amber-50 text-amber-950">
+        <Alert className="border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-100">
           <CircleAlert />
-          <AlertTitle>Planning software only</AlertTitle>
+          <AlertTitle>Planning tool only</AlertTitle>
           <AlertDescription>
             This is a rough planning estimate, not tax, legal, or filing advice.
-            Use it to monitor directionally and keep an audit trail of your
-            assumptions.
+            Use it to monitor directionally and keep an audit trail of assumptions.
           </AlertDescription>
         </Alert>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

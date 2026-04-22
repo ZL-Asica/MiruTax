@@ -1,6 +1,6 @@
 import type { CreateTaxPaymentInput } from '../schemas/tax-payment'
 
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 
 import { db } from '@/shared/db'
 import { taxPayment } from '@/shared/db/schema'
@@ -47,4 +47,10 @@ export async function createTaxPayment(
     label: input.label,
     notes: input.notes,
   }
+}
+
+export async function deleteTaxPayment(taxYearId: string, paymentId: string) {
+  await db
+    .delete(taxPayment)
+    .where(and(eq(taxPayment.taxYearId, taxYearId), eq(taxPayment.id, paymentId)))
 }

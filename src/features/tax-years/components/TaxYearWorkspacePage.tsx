@@ -6,18 +6,7 @@ import type { ResidencyPeriodRecord } from '@/features/residency/types'
 import type { TaxPaymentRecord } from '@/features/tax-payments/types'
 
 import { Link } from '@tanstack/react-router'
-import {
-  ArrowLeft,
-  ChevronRight,
-  CircleAlert,
-  CircleCheck,
-  CircleDot,
-  Clock3,
-  Landmark,
-  LogOut,
-  ScrollText,
-  Sparkles,
-} from 'lucide-react'
+import { ArrowLeft, ChevronRight, CircleDot, FileSpreadsheet, FolderOutput } from 'lucide-react'
 
 import { startTransition, useState } from 'react'
 
@@ -28,35 +17,51 @@ import { ProjectionSummaryCard } from '@/features/projections/components/Project
 import { buildProjectionSummary } from '@/features/projections/lib/build-projection-summary'
 import { ResidencyTimelineCard } from '@/features/residency/components/ResidencyTimelineCard'
 import { getTimelineWarnings } from '@/features/residency/lib/timeline'
-import { buildWorkspaceDashboard } from '@/features/tax-years/lib/workspace-dashboard'
+import { TaxWorkspaceShell } from '@/features/tax-years/components/TaxWorkspaceShell'
+import {
+  buildWorkspaceDashboard,
+  getWorkspaceSection,
+  type WorkspaceSectionId,
+} from '@/features/tax-years/lib/workspace-dashboard'
 import { TaxPaymentsCard } from '@/features/tax-payments/components/TaxPaymentsCard'
 import { authClient } from '@/shared/lib/auth-client'
 import { formatCurrencyFromCents } from '@/shared/lib/formatters'
-import { cn } from '@/shared/lib/utils'
-import { Badge } from '@/shared/ui/badge'
+import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/ui/card'
-import { Separator } from '@/shared/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 interface TaxYearWorkspacePageProps {
+  activeSection?: WorkspaceSectionId
   taxYear: TaxYearRecord
   initialProfile: TaxProfileRecord | null | undefined
   initialResidencyPeriods: ResidencyPeriodRecord[]
   initialIncomeEvents: IncomeEventRecord[]
   initialTaxPayments: TaxPaymentRecord[]
   initialTaxAdjustments: TaxAdjustmentRecord[]
+  onSectionChange: (section: WorkspaceSectionId) => void
   userEmail: string
   userName: string
 }
 
-function SummaryMetric({
+function SectionHeader({
+  title,
+  description,
+}: {
+  title: string
+  description: string
+}) {
+  return (
+    <div className="space-y-2">
+      <h2 className="text-xl font-semibold tracking-tight text-slate-950 dark:text-slate-50">
+        {title}
+      </h2>
+      <p className="max-w-4xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+        {description}
+      </p>
+    </div>
+  )
+}
+
+function SummaryRow({
   label,
   value,
   supporting,
@@ -66,87 +71,31 @@ function SummaryMetric({
   supporting: string
 }) {
   return (
-    <div className="rounded-[1.5rem] border border-slate-200/80 bg-slate-50/90 p-4">
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-slate-950">{value}</p>
-      <p className="mt-1 text-sm text-slate-500">{supporting}</p>
-    </div>
-  )
-}
-
-function SectionStatusBadge({
-  status,
-}: {
-  status: ReturnType<typeof buildWorkspaceDashboard>['sections'][number]['status']
-}) {
-  const labelByStatus = {
-    'complete': 'Ready',
-    'in-progress': 'In progress',
-    'needs-attention': 'Needs review',
-    'not-started': 'Not started',
-  } as const
-
-  const iconByStatus = {
-    'complete': CircleCheck,
-    'in-progress': Clock3,
-    'needs-attention': CircleAlert,
-    'not-started': CircleDot,
-  } as const
-
-  const classNameByStatus = {
-    'complete': 'border-emerald-200 bg-emerald-50 text-emerald-900',
-    'in-progress': 'border-sky-200 bg-sky-50 text-sky-900',
-    'needs-attention': 'border-amber-200 bg-amber-50 text-amber-950',
-    'not-started': 'border-slate-200 bg-slate-100 text-slate-700',
-  } as const
-
-  const Icon = iconByStatus[status]
-
-  return (
-    <Badge
-      className={cn(
-        'rounded-full border px-2.5 py-1 font-medium',
-        classNameByStatus[status],
-      )}
-      variant="outline"
-    >
-      <Icon className="size-3.5" data-icon="inline-start" />
-      {labelByStatus[status]}
-    </Badge>
-  )
-}
-
-function WorkspaceSectionHeading({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string
-  title: string
-  description: string
-}) {
-  return (
-    <div className="space-y-2 rounded-[1.75rem] border border-slate-200/80 bg-white/88 p-5 shadow-sm shadow-slate-950/5">
-      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
-        {eyebrow}
-      </p>
-      <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
-        {title}
-      </h2>
-      <p className="max-w-3xl text-sm leading-6 text-slate-600">
-        {description}
-      </p>
+    <div className="grid gap-2 border-b border-slate-200 px-4 py-3 last:border-b-0 md:grid-cols-[13rem_minmax(0,1fr)] dark:border-slate-800">
+      <div className="text-sm font-medium text-slate-700 dark:text-slate-200">
+        {label}
+      </div>
+      <div className="min-w-0">
+        <div className="break-words text-sm font-semibold text-slate-950 dark:text-slate-50">
+          {value}
+        </div>
+        <div className="break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+          {supporting}
+        </div>
+      </div>
     </div>
   )
 }
 
 export function TaxYearWorkspacePage({
+  activeSection,
   taxYear,
   initialProfile,
   initialResidencyPeriods,
   initialIncomeEvents,
   initialTaxPayments,
   initialTaxAdjustments,
+  onSectionChange,
   userEmail,
   userName,
 }: TaxYearWorkspacePageProps) {
@@ -157,6 +106,20 @@ export function TaxYearWorkspacePage({
   const [taxAdjustments, setTaxAdjustments] = useState(initialTaxAdjustments)
   const [isSigningOut, setIsSigningOut] = useState(false)
 
+  const normalizedSection = getWorkspaceSection(activeSection)
+  const identity = userName.trim().length > 0 ? userName : userEmail
+  const deductionAdjustments = taxAdjustments.filter(entry =>
+    entry.kind === 'deduction' || entry.kind === 'adjustment',
+  )
+  const creditAdjustments = taxAdjustments.filter(entry =>
+    entry.kind === 'credit' || entry.kind === 'manual-override',
+  )
+  const federalPaymentCount = taxPayments.filter(
+    payment => payment.jurisdiction === 'federal',
+  ).length
+  const statePaymentCount = taxPayments.filter(
+    payment => payment.jurisdiction === 'state',
+  ).length
   const projection = buildProjectionSummary({
     profile,
     residencyPeriods,
@@ -165,23 +128,22 @@ export function TaxYearWorkspacePage({
     taxAdjustments,
   })
   const timelineWarnings = getTimelineWarnings(residencyPeriods)
-  const identity = userName.trim().length > 0 ? userName : userEmail
   const dashboard = buildWorkspaceDashboard({
-    profileReady: Boolean(taxYear.profileReady || profile?.filingStatus || profile?.federalTaxResidence),
-    residencyCount: residencyPeriods.length,
+    filingStatus: taxYear.status,
+    profile,
     incomeCount: incomeEvents.length,
-    paymentCount: taxPayments.length,
-    adjustmentCount: taxAdjustments.length,
+    deductionCount: deductionAdjustments.length,
+    creditCount: creditAdjustments.length,
+    federalPaymentCount,
+    statePaymentCount,
+    residencyCount: residencyPeriods.length,
     timelineWarningCount: timelineWarnings.length,
     unsupportedItemCount: projection.unsupportedItems.length,
     projectedRefundOrDueCents: projection.projectedRefundOrDueCents,
   })
-  const [activeTab, setActiveTab] = useState<'overview' | 'personal-info' | 'residency' | 'income' | 'payments'>('overview')
-  const balanceToneClassName = {
-    'positive': 'text-emerald-700',
-    'negative': 'text-rose-700',
-    'neutral': 'text-slate-950',
-  }[dashboard.balanceSummary.tone]
+  const activeSectionMeta = dashboard.sections.find(
+    section => section.id === normalizedSection,
+  ) ?? dashboard.sections[0]
 
   async function handleSignOut() {
     setIsSigningOut(true)
@@ -189,354 +151,350 @@ export function TaxYearWorkspacePage({
     window.location.assign('/login')
   }
 
-  return (
-    <main className="min-h-screen bg-[linear-gradient(180deg,_#eef4ff_0%,_#f8fafc_28%,_#f5efe5_100%)] px-4 py-8 text-foreground">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6">
-        <section className="overflow-hidden rounded-[2rem] border border-slate-200/80 bg-white/92 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.45)] backdrop-blur">
-          <div className="grid gap-6 border-b border-slate-200/80 px-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                <Link className="inline-flex items-center gap-2 font-medium hover:text-slate-900" to="/dashboard">
-                  <ArrowLeft className="size-4" />
-                  All tax years
-                </Link>
-                <ChevronRight className="size-4" />
-                <span>{taxYear.year} return workspace</span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge className="rounded-full px-3 py-1 capitalize" variant="secondary">
-                  {taxYear.status}
-                </Badge>
-                <Badge className="rounded-full px-3 py-1" variant="outline">
-                  <ScrollText className="size-3.5" data-icon="inline-start" />
-                  {dashboard.completedSectionCount}
-                  /
-                  {dashboard.totalSectionCount}
-                  {' '}
-                  sections ready
-                </Badge>
-                <Badge className="rounded-full px-3 py-1" variant="outline">
-                  {identity}
-                </Badge>
-              </div>
-
-              <div className="space-y-3">
-                <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-                  {taxYear.label ?? `${taxYear.year} Tax Return Workspace`}
-                </h1>
-                <p className="max-w-3xl text-sm leading-7 text-slate-600 sm:text-base">
-                  Organize this filing year the way tax software does: confirm
-                  the return setup, work through each section, and use the
-                  summary to see what is finished versus what still needs
-                  attention.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between gap-4 rounded-[1.75rem] border border-slate-200/80 bg-slate-50/90 p-5">
-              <div className="space-y-2">
-                <p className="text-sm font-medium uppercase tracking-[0.2em] text-slate-500">
-                  {dashboard.balanceSummary.label}
-                </p>
-                <p className={cn('text-3xl font-semibold tracking-tight', balanceToneClassName)}>
-                  {formatCurrencyFromCents(projection.projectedRefundOrDueCents)}
-                </p>
-                <p className="text-sm leading-6 text-slate-500">
-                  Based on your current year-specific profile, residency, income,
-                  payments, and manual offsets.
-                </p>
-              </div>
-
-              <Button
-                className="rounded-full"
-                disabled={isSigningOut}
-                onClick={() => void handleSignOut()}
-                type="button"
-                variant="outline"
-              >
-                <LogOut data-icon="inline-start" />
-                {isSigningOut ? 'Signing out...' : 'Sign out'}
-              </Button>
-            </div>
+  function renderOverviewSection() {
+    return (
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_20rem]">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+          <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+            <SectionHeader
+              description="Start here to understand the current estimate, what is already captured, and what still needs attention."
+              title="Overview"
+            />
           </div>
-
-          <div className="grid gap-4 px-6 py-5 md:grid-cols-2 xl:grid-cols-4">
-            <SummaryMetric
+          <div>
+            <SummaryRow
+              label="Estimated result"
+              supporting="Positive means refund. Negative means amount owed."
+              value={formatCurrencyFromCents(projection.projectedRefundOrDueCents)}
+            />
+            <SummaryRow
               label="Gross income"
-              supporting={`${incomeEvents.length} income entries recorded`}
+              supporting={`${incomeEvents.length} recorded income entries`}
               value={formatCurrencyFromCents(projection.grossIncomeCents)}
             />
-            <SummaryMetric
-              label="Taxes paid"
-              supporting={`${taxPayments.length} payment events logged`}
+            <SummaryRow
+              label="Tax payments tracked"
+              supporting={`${taxPayments.length} payment rows across federal and state`}
               value={formatCurrencyFromCents(
                 projection.federalPaymentsCents + projection.statePaymentsCents,
               )}
             />
-            <SummaryMetric
-              label="Projected liability"
-              supporting="Federal and state estimate before refund or balance due"
-              value={formatCurrencyFromCents(projection.projectedTotalLiabilityCents)}
+            <SummaryRow
+              label="Credits and adjustments"
+              supporting={`${taxAdjustments.length} total entries changing liability or taxable income`}
+              value={formatCurrencyFromCents(
+                projection.deductionsAndAdjustmentsCents + projection.creditsCents,
+              )}
             />
-            <SummaryMetric
-              label="Entries tracked"
-              supporting="Combined residency, income, payments, and adjustments"
-              value={`${residencyPeriods.length + incomeEvents.length + taxPayments.length + taxAdjustments.length}`}
+            <SummaryRow
+              label="Filing state"
+              supporting={dashboard.summary.progressLabel}
+              value={dashboard.summary.filingStateLabel}
             />
           </div>
-        </section>
+        </div>
 
-        <Tabs
-          className="gap-6 xl:grid xl:grid-cols-[320px_minmax(0,1fr)]"
-          onValueChange={value => setActiveTab(value as typeof activeTab)}
-          orientation="vertical"
-          value={activeTab}
-        >
-          <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
-            <Card className="border-slate-200/80 bg-white/90 shadow-lg shadow-slate-950/5">
-              <CardHeader className="gap-4">
-                <div className="space-y-2">
-                  <CardTitle className="text-xl">Filing checklist</CardTitle>
-                  <CardDescription className="leading-6">
-                    Move through each section the way a tax-prep dashboard
-                    would: setup first, then residency, income, and offsets.
-                  </CardDescription>
-                </div>
+        <div className="space-y-5">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+            <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Next steps
+              </p>
+            </div>
+            <div className="space-y-3 px-4 py-4">
+              {dashboard.nextActionItems.length > 0
+                ? dashboard.nextActionItems.map(item => {
+                    const section = dashboard.sections.find(entry => entry.label === item)
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm text-slate-600">
-                    <span>Return progress</span>
-                    <span className="font-medium text-slate-950">
-                      {dashboard.completionPercentage}
-                      %
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className="h-full rounded-full bg-slate-900 transition-[width] duration-500"
-                      style={{ width: `${dashboard.completionPercentage}%` }}
-                    />
-                  </div>
-                </div>
-              </CardHeader>
+                    if (!section) {
+                      return null
+                    }
 
-              <CardContent className="space-y-4">
-                <TabsList
-                  className="flex h-auto w-full flex-col items-stretch gap-2 rounded-[1.5rem] bg-transparent p-0"
-                  variant="line"
-                >
-                  {dashboard.sections.map(section => (
-                    <TabsTrigger
-                      className="w-full rounded-[1.25rem] border border-slate-200/80 bg-slate-50/70 px-4 py-4 text-left data-[state=active]:border-slate-900 data-[state=active]:bg-white data-[state=active]:shadow-[0_18px_40px_-32px_rgba(15,23,42,0.9)] data-[state=active]:after:hidden"
-                      key={section.id}
-                      value={section.id}
-                    >
-                      <div className="flex w-full items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <p className="text-sm font-semibold text-slate-950">
+                    return (
+                      <button
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-left transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800"
+                        key={section.id}
+                        onClick={() => onSectionChange(section.id)}
+                        type="button"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">
                             {section.label}
-                          </p>
-                          <p className="text-xs leading-5 text-slate-500">
-                            {section.description}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end gap-2">
-                          <SectionStatusBadge status={section.status} />
-                          <span className="text-xs font-medium text-slate-500">
-                            {section.metricLabel}
                           </span>
-                        </div>
-                      </div>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                <Separator />
-
-                <div className="space-y-3">
-                  <p className="text-sm font-semibold text-slate-950">Next up</p>
-                  {dashboard.nextActionItems.length > 0
-                    ? (
-                        <ul className="space-y-2 text-sm text-slate-600">
-                          {dashboard.nextActionItems.map(item => (
-                            <li className="flex items-center gap-2" key={item}>
-                              <CircleDot className="size-4 text-slate-400" />
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
-                      )
-                    : (
-                        <p className="text-sm leading-6 text-slate-600">
-                          Core sections are filled in. Review the return summary
-                          and refine any unsupported items or assumptions.
-                        </p>
-                      )}
-                </div>
-              </CardContent>
-            </Card>
-          </aside>
-
-          <section className="min-w-0">
-            <TabsContent className="mt-0 space-y-5" value="overview">
-              <WorkspaceSectionHeading
-                description="Use this summary the way you would in a tax-prep home screen: check progress, spot unsupported scenarios, and decide which section to open next."
-                eyebrow="Return summary"
-                title={`${taxYear.year} filing overview`}
-              />
-
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-                <ProjectionSummaryCard
-                  projection={projection}
-                  timelineWarnings={timelineWarnings}
-                />
-
-                <div className="space-y-5">
-                  <Card className="border-slate-200/80 bg-white/90 shadow-lg shadow-slate-950/5">
-                    <CardHeader className="gap-3">
-                      <CardTitle className="text-xl">Current return state</CardTitle>
-                      <CardDescription>
-                        Snapshot of what is already in this filing year.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3 text-sm text-slate-600">
-                      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <span>Personal information</span>
-                        <span className="font-medium text-slate-950">
-                          {dashboard.sections.find(section => section.id === 'personal-info')?.metricLabel}
+                          <span className="block text-xs leading-5 text-slate-500 dark:text-slate-400">
+                            {section.countLabel}
+                          </span>
                         </span>
+                        <ChevronRight className="size-4 text-slate-400 dark:text-slate-500" />
+                      </button>
+                    )
+                  })
+                : (
+                    <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
+                      All main workflow sections have data. Move into Review to validate warnings and assumptions.
+                    </p>
+                  )}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+            <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Workflow status
+              </p>
+            </div>
+            <div className="space-y-2 px-4 py-4">
+              {dashboard.sections
+                .filter(section => section.id !== 'overview')
+                .map(section => (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800" key={section.id}>
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {section.label}
                       </div>
-                      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <span>Residency timeline</span>
-                        <span className="font-medium text-slate-950">
-                          {residencyPeriods.length}
-                        </span>
+                      <div className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                        {section.countLabel}
                       </div>
-                      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <span>Income entries</span>
-                        <span className="font-medium text-slate-950">
-                          {incomeEvents.length}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <span>Payments and offsets</span>
-                        <span className="font-medium text-slate-950">
-                          {taxPayments.length + taxAdjustments.length}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="border-slate-200/80 bg-white/90 shadow-lg shadow-slate-950/5">
-                    <CardHeader className="gap-3">
-                      <CardTitle className="text-xl">Where to work next</CardTitle>
-                      <CardDescription>
-                        Suggested order for building this return.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      {dashboard.nextActionItems.length > 0
-                        ? dashboard.nextActionItems.map(item => (
-                            <div
-                              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700"
-                              key={item}
-                            >
-                              <CircleDot className="size-4 text-slate-400" />
-                              {item}
-                            </div>
-                          ))
-                        : (
-                            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                              The main workflow sections are complete. Review
-                              assumptions and unsupported items before relying on
-                              the estimate.
-                            </div>
-                          )}
-                    </CardContent>
-                  </Card>
-                </div>
-              </div>
-            </TabsContent>
-
-            <TabsContent className="mt-0 space-y-5" value="personal-info">
-              <WorkspaceSectionHeading
-                description="This return keeps personal information inside the tax year so each filing season can carry different assumptions."
-                eyebrow="Section 1"
-                title="Personal information and filing assumptions"
-              />
-              <TaxProfileCard
-                onSaved={savedProfile => startTransition(() => setProfile(savedProfile))}
-                profile={profile}
-                taxYearId={taxYear.id}
-              />
-            </TabsContent>
-
-            <TabsContent className="mt-0 space-y-5" value="residency">
-              <WorkspaceSectionHeading
-                description="Use dated periods instead of a single static status so the return can explain federal and state residency changes over time."
-                eyebrow="Section 2"
-                title="Residency timeline"
-              />
-              <ResidencyTimelineCard
-                onCreated={record => startTransition(() => setResidencyPeriods(current => [...current, record]))}
-                periods={residencyPeriods}
-                taxYearId={taxYear.id}
-                taxYearNumber={taxYear.year}
-              />
-            </TabsContent>
-
-            <TabsContent className="mt-0 space-y-5" value="income">
-              <WorkspaceSectionHeading
-                description="Capture every income item as a dated ledger entry so the year summary can trace where the estimate came from."
-                eyebrow="Section 3"
-                title="Income ledger"
-              />
-              <IncomeLedgerCard
-                incomeEvents={incomeEvents}
-                onCreated={record => startTransition(() => setIncomeEvents(current => [record, ...current]))}
-                taxYearId={taxYear.id}
-                taxYearNumber={taxYear.year}
-              />
-            </TabsContent>
-
-            <TabsContent className="mt-0 space-y-5" value="payments">
-              <WorkspaceSectionHeading
-                description="Track withholding, estimates, credits, and adjustments together so the return summary can reconcile what you paid against what you may owe."
-                eyebrow="Section 4"
-                title="Payments, credits, and adjustments"
-              />
-
-              <div className="grid gap-5 2xl:grid-cols-2">
-                <div className="space-y-5">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-                    <Landmark className="size-4" />
-                    Tax payments
+                    </div>
+                    <CircleDot className="size-4 shrink-0 text-slate-400 dark:text-slate-500" />
                   </div>
-                  <TaxPaymentsCard
-                    onCreated={record => startTransition(() => setTaxPayments(current => [record, ...current]))}
-                    taxPayments={taxPayments}
-                    taxYearId={taxYear.id}
-                    taxYearNumber={taxYear.year}
-                  />
-                </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
-                <div className="space-y-5">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
-                    <Sparkles className="size-4" />
-                    Credits and adjustments
-                  </div>
-                  <TaxAdjustmentsCard
-                    onCreated={record => startTransition(() => setTaxAdjustments(current => [record, ...current]))}
-                    taxAdjustments={taxAdjustments}
-                    taxYearId={taxYear.id}
-                    taxYearNumber={taxYear.year}
-                  />
-                </div>
+  function renderReviewSection() {
+    return (
+      <div className="space-y-5">
+        <SectionHeader
+          description="Review warnings, unsupported cases, and the assumption trail before you rely on the estimate."
+          title="Review"
+        />
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_20rem]">
+          <ProjectionSummaryCard
+            projection={projection}
+            timelineWarnings={timelineWarnings}
+          />
+
+          <div className="space-y-5">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+              <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Review checklist
+                </p>
               </div>
-            </TabsContent>
-          </section>
-        </Tabs>
+              <div className="space-y-3 px-4 py-4 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                <div>Timeline warnings: {timelineWarnings.length}</div>
+                <div>Unsupported items: {projection.unsupportedItems.length}</div>
+                <div>Assumptions listed: {projection.assumptions.length}</div>
+                <div>Filing state: {dashboard.summary.filingStateLabel}</div>
+              </div>
+            </div>
+
+            <Alert className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100">
+              <FileSpreadsheet />
+              <AlertTitle>Current-version review focus</AlertTitle>
+              <AlertDescription>
+                Review is where this version is strongest: it can show assumptions and warnings clearly, but it does not yet provide full filing automation.
+              </AlertDescription>
+            </Alert>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  function renderFilingSection() {
+    return (
+      <div className="space-y-5">
+        <SectionHeader
+          description="This version is organized like tax software, but filing and export remain limited. Use this section to understand current readiness."
+          title="Filing & export"
+        />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+            <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                What is ready now
+              </p>
+            </div>
+            <div className="space-y-3 px-5 py-5 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              <p>Use the workspace to collect year-specific tax inputs and maintain a traceable estimate.</p>
+              <p>Review warnings and unsupported items before relying on the projected refund or amount owed.</p>
+              <p>Formal filing/export workflows are not fully implemented in the current version.</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <Alert className="border-slate-200 bg-white text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100">
+              <FolderOutput />
+              <AlertTitle>Export status</AlertTitle>
+              <AlertDescription>
+                Export and filing actions are intentionally disabled until the review state and data model expand further.
+              </AlertDescription>
+            </Alert>
+
+            <Button className="w-full" disabled type="button" variant="outline">
+              Filing export not available yet
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  function renderSectionContent() {
+    switch (normalizedSection) {
+      case 'overview':
+        return renderOverviewSection()
+      case 'personal-info':
+        return (
+          <div className="space-y-5">
+            <SectionHeader
+              description="Store filing status, federal tax identity, visa context, and default states for this filing year."
+              title="Personal information"
+            />
+            <TaxProfileCard
+              onSaved={savedProfile => startTransition(() => setProfile(savedProfile))}
+              profile={profile}
+              taxYearId={taxYear.id}
+            />
+          </div>
+        )
+      case 'income':
+        return (
+          <div className="space-y-5">
+            <SectionHeader
+              description="Add and maintain dated income rows so the estimate and review trail remain audit-friendly."
+              title="Income"
+            />
+            <IncomeLedgerCard
+              incomeEvents={incomeEvents}
+              onCreated={record => startTransition(() => setIncomeEvents(current => [record, ...current]))}
+              onDeleted={recordId => startTransition(() => setIncomeEvents(current => current.filter(record => record.id !== recordId)))}
+              taxYearId={taxYear.id}
+              taxYearNumber={taxYear.year}
+            />
+          </div>
+        )
+      case 'adjustments':
+        return (
+          <div className="space-y-5">
+            <SectionHeader
+              description="Track deductions and non-credit adjustments that reduce taxable income or otherwise change the estimate."
+              title="Deductions & adjustments"
+            />
+            <TaxAdjustmentsCard
+              allowedKinds={['deduction', 'adjustment']}
+              defaultKind="deduction"
+              description="Keep deduction and adjustment rows here so the taxable-income side of the estimate stays organized."
+              emptyDescription="Add deduction or adjustment entries such as HSA deductions or manual taxable-income corrections."
+              emptyTitle="No deduction or adjustment entries yet"
+              onCreated={record => startTransition(() => setTaxAdjustments(current => [record, ...current]))}
+              onDeleted={recordId => startTransition(() => setTaxAdjustments(current => current.filter(record => record.id !== recordId)))}
+              submitLabel="Add deduction"
+              taxAdjustments={taxAdjustments}
+              taxYearId={taxYear.id}
+              taxYearNumber={taxYear.year}
+              title="Deductions & adjustments"
+            />
+          </div>
+        )
+      case 'credits':
+        return (
+          <div className="space-y-5">
+            <SectionHeader
+              description="Track credits and manual overrides that change liability dollar-for-dollar."
+              title="Credits"
+            />
+            <TaxAdjustmentsCard
+              allowedKinds={['credit', 'manual-override']}
+              defaultKind="credit"
+              description="Use this section for credit rows and manual overrides that directly change the estimated liability."
+              emptyDescription="Add credits or manual overrides when the base estimate needs a direct liability reduction."
+              emptyTitle="No credit entries yet"
+              onCreated={record => startTransition(() => setTaxAdjustments(current => [record, ...current]))}
+              onDeleted={recordId => startTransition(() => setTaxAdjustments(current => current.filter(record => record.id !== recordId)))}
+              submitLabel="Add credit"
+              taxAdjustments={taxAdjustments}
+              taxYearId={taxYear.id}
+              taxYearNumber={taxYear.year}
+              title="Credits"
+            />
+          </div>
+        )
+      case 'state':
+        return (
+          <div className="space-y-5">
+            <SectionHeader
+              description="Manage residency periods and payment tracking for federal and state obligations in one place."
+              title="State & residency"
+            />
+            <ResidencyTimelineCard
+              onCreated={record => startTransition(() => setResidencyPeriods(current => [...current, record]))}
+              onDeleted={recordId => startTransition(() => setResidencyPeriods(current => current.filter(record => record.id !== recordId)))}
+              periods={residencyPeriods}
+              taxYearId={taxYear.id}
+              taxYearNumber={taxYear.year}
+            />
+            <TaxPaymentsCard
+              onCreated={record => startTransition(() => setTaxPayments(current => [record, ...current]))}
+              onDeleted={recordId => startTransition(() => setTaxPayments(current => current.filter(record => record.id !== recordId)))}
+              taxPayments={taxPayments}
+              taxYearId={taxYear.id}
+              taxYearNumber={taxYear.year}
+            />
+          </div>
+        )
+      case 'review':
+        return renderReviewSection()
+      case 'filing':
+        return renderFilingSection()
+      default:
+        return renderOverviewSection()
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[linear-gradient(180deg,_#eef4ff_0%,_#f8fafc_30%,_#f6f3ea_100%)] px-4 py-6 text-foreground dark:bg-[linear-gradient(180deg,_#0f172a_0%,_#111827_36%,_#0f172a_100%)]">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+          <Link className="inline-flex items-center gap-2 font-medium hover:text-slate-900 dark:hover:text-slate-100" to="/dashboard">
+            <ArrowLeft className="size-4" />
+            All tax years
+          </Link>
+          <ChevronRight className="size-4" />
+          <span className="break-words">
+            {taxYear.label ?? `${taxYear.year} Tax Return`}
+          </span>
+          <span>·</span>
+          <span className="break-words">{identity}</span>
+        </div>
+
+        <TaxWorkspaceShell
+          activeSection={normalizedSection}
+          amountValue={formatCurrencyFromCents(projection.projectedRefundOrDueCents)}
+          isSigningOut={isSigningOut}
+          onSectionChange={onSectionChange}
+          onSignOut={() => void handleSignOut()}
+          sectionDescription={activeSectionMeta.description}
+          sectionTitle={activeSectionMeta.label}
+          sections={dashboard.sections}
+          summary={{
+            amountLabel: dashboard.summary.balanceSummary.label,
+            amountTone: dashboard.summary.balanceSummary.tone,
+            filingStateLabel: dashboard.summary.filingStateLabel,
+            identitySummary: dashboard.summary.identitySummary,
+            progressLabel: dashboard.summary.progressLabel,
+          }}
+          taxYearLabel={taxYear.label ?? `${taxYear.year} Tax Return`}
+          taxYearSubtitle={`${taxYear.year} workspace for ${identity}`}
+        >
+          {renderSectionContent()}
+        </TaxWorkspaceShell>
       </div>
     </main>
   )

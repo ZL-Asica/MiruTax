@@ -110,4 +110,40 @@ describe('buildProjectionSummary', () => {
       'Qualified dividends are still treated as ordinary income in this estimate.',
     )
   })
+
+  it('returns a positive refund-or-due value when tracked payments exceed liability', () => {
+    const result = buildProjectionSummary({
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'ra',
+      },
+      residencyPeriods: [],
+      incomeEvents: [
+        {
+          id: 'income-1',
+          taxYearId: 'year-1',
+          category: 'salary',
+          amountCents: 1_000_00,
+          eventDate: new Date('2025-01-10T12:00:00.000Z'),
+          createdAt: new Date('2025-01-10T12:00:00.000Z'),
+          updatedAt: new Date('2025-01-10T12:00:00.000Z'),
+        },
+      ],
+      taxPayments: [
+        {
+          id: 'payment-1',
+          taxYearId: 'year-1',
+          type: 'withholding',
+          jurisdiction: 'federal',
+          amountCents: 500_00,
+          eventDate: new Date('2025-01-31T12:00:00.000Z'),
+          createdAt: new Date('2025-01-31T12:00:00.000Z'),
+          updatedAt: new Date('2025-01-31T12:00:00.000Z'),
+        },
+      ],
+      taxAdjustments: [],
+    })
+
+    expect(result.projectedRefundOrDueCents).toBeGreaterThan(0)
+  })
 })

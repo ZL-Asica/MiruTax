@@ -1,96 +1,122 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildWorkspaceDashboard } from './workspace-dashboard'
+import {
+  buildWorkspaceDashboard,
+  getWorkspaceSection,
+} from './workspace-dashboard'
 
-describe('buildWorkspaceDashboard', () => {
-  it('marks a new workspace as not started', () => {
+describe('workspace dashboard model', () => {
+  it('falls back to overview for unknown sections', () => {
+    expect(getWorkspaceSection(undefined)).toBe('overview')
+    expect(getWorkspaceSection('income')).toBe('income')
+    expect(getWorkspaceSection('unknown')).toBe('overview')
+  })
+
+  it('builds a setup-needed workspace summary for a new return', () => {
     const result = buildWorkspaceDashboard({
-      profileReady: false,
-      residencyCount: 0,
+      filingStatus: 'planning',
+      profile: null,
       incomeCount: 0,
-      paymentCount: 0,
-      adjustmentCount: 0,
+      deductionCount: 0,
+      creditCount: 0,
+      federalPaymentCount: 0,
+      statePaymentCount: 0,
+      residencyCount: 0,
       timelineWarningCount: 0,
       unsupportedItemCount: 0,
       projectedRefundOrDueCents: 0,
     })
 
-    expect(result.completedSectionCount).toBe(0)
-    expect(result.completionPercentage).toBe(0)
-    expect(result.balanceSummary).toEqual({
-      label: 'Estimated balance',
+    expect(result.summary.balanceSummary).toEqual({
+      label: 'Estimated tax balance',
       tone: 'neutral',
     })
-    expect(result.sections.map(section => [section.id, section.status])).toEqual([
-      ['overview', 'not-started'],
-      ['personal-info', 'not-started'],
-      ['residency', 'not-started'],
-      ['income', 'not-started'],
-      ['payments', 'not-started'],
-    ])
-    expect(result.nextActionItems).toEqual([
-      'Personal information',
-      'Residency timeline',
-      'Income ledger',
-      'Payments and offsets',
+    expect(result.summary.filingStateLabel).toBe('Setup needed')
+    expect(result.summary.identitySummary).toBe(
+      'Filing status not set • Federal tax status not set',
+    )
+    expect(result.sections.map(section => [section.id, section.status, section.countLabel])).toEqual([
+      ['overview', 'not-started', '0/6 workflow sections'],
+      ['personal-info', 'not-started', 'Needs setup'],
+      ['income', 'not-started', 'No entries'],
+      ['adjustments', 'not-started', 'No deductions'],
+      ['credits', 'not-started', 'No credits'],
+      ['state', 'not-started', 'No state data'],
+      ['review', 'locked', 'More inputs needed'],
+      ['filing', 'locked', 'Locked until review'],
     ])
   })
 
-  it('surfaces warnings and partial payment progress', () => {
+  it('marks review attention when warnings or unsupported items exist', () => {
     const result = buildWorkspaceDashboard({
-      profileReady: true,
-      residencyCount: 2,
+      filingStatus: 'active',
+      profile: {
+        filingStatus: 'single',
+        federalTaxResidence: 'ra',
+        visaCategory: 'f1',
+        homeState: 'IL',
+      },
       incomeCount: 4,
-      paymentCount: 1,
-      adjustmentCount: 0,
+      deductionCount: 1,
+      creditCount: 0,
+      federalPaymentCount: 1,
+      statePaymentCount: 0,
+      residencyCount: 2,
       timelineWarningCount: 1,
       unsupportedItemCount: 2,
       projectedRefundOrDueCents: -12500,
     })
 
-    expect(result.completedSectionCount).toBe(2)
-    expect(result.balanceSummary).toEqual({
-      label: 'Estimated amount due',
+    expect(result.completedSectionCount).toBe(3)
+    expect(result.summary.balanceSummary).toEqual({
+      label: 'Estimated amount owed',
       tone: 'negative',
     })
-    expect(result.sections.map(section => [section.id, section.status, section.metricLabel])).toEqual([
-      ['overview', 'needs-attention', '1 warning'],
-      ['personal-info', 'complete', 'Assumptions saved'],
-      ['residency', 'needs-attention', '1 timeline issue'],
+    expect(result.summary.filingStateLabel).toBe('Needs review')
+    expect(result.summary.identitySummary).toBe(
+      'Single • Resident alien • F-1 visa • Home IL',
+    )
+    expect(result.sections.map(section => [section.id, section.status, section.countLabel])).toEqual([
+      ['overview', 'needs-attention', '3/6 workflow sections'],
+      ['personal-info', 'complete', 'Profile set'],
       ['income', 'complete', '4 entries'],
-      ['payments', 'in-progress', '1 entry'],
-    ])
-    expect(result.nextActionItems).toEqual([
-      'Residency timeline',
-      'Payments and offsets',
+      ['adjustments', 'complete', '1 item'],
+      ['credits', 'not-started', 'No credits'],
+      ['state', 'needs-attention', '1 warning'],
+      ['review', 'needs-attention', '1 warning'],
+      ['filing', 'locked', 'Locked until review'],
     ])
   })
 
-  it('marks a fully populated return as complete', () => {
+  it('marks a reviewed filed return as complete-ready', () => {
     const result = buildWorkspaceDashboard({
-      profileReady: true,
-      residencyCount: 3,
+      filingStatus: 'filed',
+      profile: {
+        filingStatus: 'married-joint',
+        federalTaxResidence: 'us-citizen',
+        visaCategory: 'none',
+        homeState: 'GA',
+        workState: 'GA',
+      },
       incomeCount: 5,
-      paymentCount: 2,
-      adjustmentCount: 2,
+      deductionCount: 2,
+      creditCount: 2,
+      federalPaymentCount: 2,
+      statePaymentCount: 1,
+      residencyCount: 2,
       timelineWarningCount: 0,
       unsupportedItemCount: 0,
       projectedRefundOrDueCents: 27500,
     })
 
-    expect(result.completedSectionCount).toBe(4)
     expect(result.completionPercentage).toBe(100)
-    expect(result.balanceSummary).toEqual({
+    expect(result.summary.balanceSummary).toEqual({
       label: 'Estimated refund',
       tone: 'positive',
     })
-    expect(result.sections.map(section => section.status)).toEqual([
-      'complete',
-      'complete',
-      'complete',
-      'complete',
-      'complete',
-    ])
+    expect(result.summary.filingStateLabel).toBe('Filed')
+    expect(result.sections.find(section => section.id === 'review')?.status).toBe('complete')
+    expect(result.sections.find(section => section.id === 'filing')?.status).toBe('complete')
     expect(result.nextActionItems).toEqual([])
   })
 })

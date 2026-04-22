@@ -1,6 +1,6 @@
 import type { CreateIncomeEventInput } from '../schemas/income-event'
 
-import { desc, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 
 import { db } from '@/shared/db'
 import { incomeEvent } from '@/shared/db/schema'
@@ -46,4 +46,10 @@ export async function createIncomeEvent(
     description: input.description,
     notes: input.notes,
   }
+}
+
+export async function deleteIncomeEvent(taxYearId: string, eventId: string) {
+  await db
+    .delete(incomeEvent)
+    .where(and(eq(incomeEvent.taxYearId, taxYearId), eq(incomeEvent.id, eventId)))
 }

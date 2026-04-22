@@ -9,12 +9,14 @@ import { createTaxAdjustmentFn } from '@/features/credits/server/create-tax-adju
 import { createTaxAdjustmentSchema } from '../schemas/tax-adjustment'
 
 interface UseCreateTaxAdjustmentFormOptions {
+  defaultKind?: TaxAdjustmentFormValues['kind']
   taxYearId: string
   taxYearNumber: number
   onCreated: (record: TaxAdjustmentRecord) => void
 }
 
 export function useCreateTaxAdjustmentForm({
+  defaultKind = 'credit',
   taxYearId,
   taxYearNumber,
   onCreated,
@@ -24,7 +26,7 @@ export function useCreateTaxAdjustmentForm({
 
   const form = useForm({
     defaultValues: {
-      kind: 'credit' as TaxAdjustmentFormValues['kind'],
+      kind: defaultKind,
       amount: '',
       eventDate: `${taxYearNumber}-01-01`,
       label: '',
@@ -51,7 +53,13 @@ export function useCreateTaxAdjustmentForm({
         })
 
         onCreated(created)
-        formApi.reset()
+        formApi.reset({
+          kind: defaultKind,
+          amount: '',
+          eventDate: `${taxYearNumber}-01-01`,
+          label: '',
+          notes: '',
+        })
       }
       catch (caughtError) {
         setSubmissionError(

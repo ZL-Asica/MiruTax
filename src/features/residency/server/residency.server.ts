@@ -1,6 +1,6 @@
 import type { CreateResidencyPeriodInput } from '../schemas/residency-period'
 
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 
 import { db } from '@/shared/db'
 import { residencyPeriod } from '@/shared/db/schema'
@@ -44,4 +44,18 @@ export async function createResidencyPeriod(
     stateCode: input.stateCode,
     notes: input.notes,
   }
+}
+
+export async function deleteResidencyPeriod(
+  taxYearId: string,
+  periodId: string,
+) {
+  await db
+    .delete(residencyPeriod)
+    .where(
+      and(
+        eq(residencyPeriod.taxYearId, taxYearId),
+        eq(residencyPeriod.id, periodId),
+      ),
+    )
 }
