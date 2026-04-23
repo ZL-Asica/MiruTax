@@ -24,7 +24,7 @@ import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatter
 import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import { DataTable } from '@/shared/ui/data-table'
+import { DataTable, DataTableColumnHeader } from '@/shared/ui/data-table'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
@@ -166,8 +166,12 @@ export function ResidencyTimelineCard({
 
   const columns = useMemo<ColumnDef<ResidencyPeriodRecord>[]>(() => [
     {
+      accessorFn: row => row.jurisdiction === 'federal'
+        ? 'Federal'
+        : getStateLabel(row.stateCode) ?? row.stateCode ?? 'State',
       id: 'scope',
-      header: 'Scope',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Scope" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-28 px-4 py-3 whitespace-nowrap',
         cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
@@ -177,8 +181,10 @@ export function ResidencyTimelineCard({
         : getStateLabel(row.original.stateCode) ?? row.original.stateCode ?? 'State',
     },
     {
+      accessorFn: row => getStatusLabel(row),
       id: 'status',
-      header: 'Status',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-40 px-4 py-3',
         cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
@@ -186,8 +192,10 @@ export function ResidencyTimelineCard({
       cell: ({ row }) => getStatusLabel(row.original),
     },
     {
+      accessorFn: row => row.startDate.getTime(),
       id: 'coverage',
-      header: 'Coverage',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Coverage" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-52 px-4 py-3 whitespace-nowrap',
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
@@ -203,8 +211,10 @@ export function ResidencyTimelineCard({
       ),
     },
     {
+      accessorFn: row => getStateSetupLabel(row),
       id: 'stateSetup',
-      header: 'State setup',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="State setup" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-80 px-4 py-3',
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300',
@@ -216,8 +226,14 @@ export function ResidencyTimelineCard({
       ),
     },
     {
-      accessorKey: 'notes',
-      header: 'Notes',
+      accessorFn: row => [
+        row.notes ?? '',
+        getStatusLabel(row),
+        getStateSetupLabel(row),
+      ].join(' ').trim(),
+      id: 'notes',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Notes" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'px-4 py-3',
         cellClassName: 'px-4 py-3 break-words text-slate-600 dark:text-slate-300',
@@ -305,6 +321,8 @@ export function ResidencyTimelineCard({
               data={periods}
               emptyMessage="No residency periods yet."
               enablePagination={periods.length > 8}
+              filterColumnId="notes"
+              filterPlaceholder="Search status, state setup, or notes"
               initialPageSize={8}
               rowClassName={() => 'align-top'}
               tableClassName="min-w-full table-fixed text-sm"

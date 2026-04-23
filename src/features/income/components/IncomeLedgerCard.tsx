@@ -30,7 +30,7 @@ import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatter
 import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import { DataTable } from '@/shared/ui/data-table'
+import { DataTable, DataTableColumnHeader } from '@/shared/ui/data-table'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import {
@@ -181,7 +181,8 @@ export function IncomeLedgerCard({
   const columns = useMemo<ColumnDef<IncomeEventRecord>[]>(() => [
     {
       accessorKey: 'eventDate',
-      header: 'Date',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Date" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-28 px-4 py-3 whitespace-nowrap',
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
@@ -189,8 +190,10 @@ export function IncomeLedgerCard({
       cell: ({ row }) => formatShortDate(row.original.eventDate),
     },
     {
+      accessorFn: row => getIncomeEntryLabel(row),
       id: 'entry',
-      header: 'Entry',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Entry" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-44 px-4 py-3',
         cellClassName: 'px-4 py-3 text-slate-700 dark:text-slate-200',
@@ -211,8 +214,10 @@ export function IncomeLedgerCard({
       ),
     },
     {
+      accessorFn: row => getIncomeEventNetAmountCents(row),
       id: 'current',
-      header: 'Current',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Current" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-32 px-4 py-3',
         cellClassName: 'px-4 py-3 font-medium text-slate-950 dark:text-slate-50',
@@ -240,6 +245,8 @@ export function IncomeLedgerCard({
     {
       id: 'taxes',
       header: 'Taxes',
+      enableSorting: false,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-44 px-4 py-3',
         cellClassName: 'px-4 py-3 align-top',
@@ -248,7 +255,8 @@ export function IncomeLedgerCard({
     },
     {
       accessorKey: 'sourceState',
-      header: 'State',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="State" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-24 px-4 py-3 whitespace-nowrap',
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
@@ -256,8 +264,15 @@ export function IncomeLedgerCard({
       cell: ({ row }) => row.original.sourceState ?? '—',
     },
     {
+      accessorFn: row => [
+        row.description ?? '',
+        row.notes ?? '',
+        row.sourceState ?? '',
+        getIncomeEntryLabel(row),
+      ].join(' ').trim(),
       id: 'description',
-      header: 'Description',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Description" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'px-4 py-3',
         cellClassName: 'px-4 py-3',
@@ -358,6 +373,8 @@ export function IncomeLedgerCard({
               data={incomeEvents}
               emptyMessage="No income entries yet."
               enablePagination={incomeEvents.length > 8}
+              filterColumnId="description"
+              filterPlaceholder="Search income, notes, or source state"
               initialPageSize={8}
               tableClassName="min-w-full table-fixed text-sm"
             />

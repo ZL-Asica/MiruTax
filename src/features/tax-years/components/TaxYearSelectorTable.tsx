@@ -18,7 +18,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/ui/card'
-import { DataTable } from '@/shared/ui/data-table'
+import { DataTable, DataTableColumnHeader } from '@/shared/ui/data-table'
 
 interface TaxYearSelectorTableProps {
   taxYears: TaxYearRecord[]
@@ -31,8 +31,10 @@ export function TaxYearSelectorTable({
 }: TaxYearSelectorTableProps) {
   const columns = useMemo<ColumnDef<TaxYearRecord>[]>(() => [
     {
-      accessorKey: 'year',
-      header: 'Tax year',
+      accessorFn: row => `${row.label ?? `${row.year} Tax Year`} ${row.year}`,
+      id: 'workspace',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Tax year" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'px-4 py-3',
         cellClassName: 'px-4 py-4',
@@ -48,7 +50,8 @@ export function TaxYearSelectorTable({
     },
     {
       accessorKey: 'status',
-      header: 'Status',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Status" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-32 px-4 py-3',
         cellClassName: 'px-4 py-4',
@@ -61,7 +64,9 @@ export function TaxYearSelectorTable({
     },
     {
       id: 'profileReady',
-      header: 'Personal info',
+      accessorFn: row => (row.profileReady ? 'Ready' : 'Needs setup'),
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Personal info" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-36 px-4 py-3',
         cellClassName: 'px-4 py-4',
@@ -77,7 +82,9 @@ export function TaxYearSelectorTable({
     },
     {
       id: 'entries',
-      header: 'Entries',
+      accessorFn: row => getTaxYearEntryCount(row),
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Entries" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-24 px-4 py-3',
         cellClassName: 'px-4 py-4 text-slate-600',
@@ -86,7 +93,8 @@ export function TaxYearSelectorTable({
     },
     {
       accessorKey: 'updatedAt',
-      header: 'Updated',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Updated" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-32 px-4 py-3',
         cellClassName: 'px-4 py-4 text-slate-600',
@@ -165,6 +173,8 @@ export function TaxYearSelectorTable({
                 data={taxYears}
                 emptyMessage="No tax years yet."
                 enablePagination={taxYears.length > 8}
+                filterColumnId="workspace"
+                filterPlaceholder="Search tax year or label"
                 initialPageSize={8}
                 tableClassName="min-w-full text-sm"
               />

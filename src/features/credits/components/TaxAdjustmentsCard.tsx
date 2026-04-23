@@ -23,7 +23,7 @@ import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatter
 import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Button } from '@/shared/ui/button'
-import { DataTable } from '@/shared/ui/data-table'
+import { DataTable, DataTableColumnHeader } from '@/shared/ui/data-table'
 import { DatePicker } from '@/shared/ui/date-picker'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
@@ -163,7 +163,8 @@ export function TaxAdjustmentsCard({
   const columns = useMemo<ColumnDef<TaxAdjustmentRecord>[]>(() => [
     {
       accessorKey: 'eventDate',
-      header: 'Date',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Date" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap',
@@ -172,7 +173,8 @@ export function TaxAdjustmentsCard({
     },
     {
       accessorKey: 'kind',
-      header: 'Kind',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Kind" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-32 px-4 py-3',
         cellClassName: 'px-4 py-3 capitalize text-slate-700 dark:text-slate-200',
@@ -181,7 +183,8 @@ export function TaxAdjustmentsCard({
     },
     {
       accessorKey: 'amountCents',
-      header: 'Amount',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Amount" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-32 px-4 py-3 whitespace-nowrap',
         cellClassName: 'px-4 py-3 font-medium text-slate-950 dark:text-slate-50 whitespace-nowrap',
@@ -189,8 +192,10 @@ export function TaxAdjustmentsCard({
       cell: ({ row }) => formatCurrencyFromCents(row.original.amountCents),
     },
     {
+      accessorFn: row => getAdjustmentScopeLabel(row),
       id: 'appliesTo',
-      header: 'Applies to',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Applies to" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'w-52 px-4 py-3',
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300',
@@ -202,8 +207,15 @@ export function TaxAdjustmentsCard({
       ),
     },
     {
-      accessorKey: 'label',
-      header: 'Label',
+      accessorFn: row => [
+        row.label,
+        row.notes ?? '',
+        row.kind,
+        getAdjustmentScopeLabel(row),
+      ].join(' ').trim(),
+      id: 'label',
+      header: ({ column }) => <DataTableColumnHeader column={column} title="Label" />,
+      enableHiding: false,
       meta: {
         headerClassName: 'px-4 py-3',
         cellClassName: 'px-4 py-3',
@@ -304,6 +316,8 @@ export function TaxAdjustmentsCard({
               data={filteredAdjustments}
               emptyMessage="No adjustment entries yet."
               enablePagination={filteredAdjustments.length > 8}
+              filterColumnId="label"
+              filterPlaceholder="Search labels, notes, or scope"
               initialPageSize={8}
               rowClassName={() => 'align-top'}
               tableClassName="min-w-full table-fixed text-sm"
