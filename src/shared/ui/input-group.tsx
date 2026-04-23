@@ -5,6 +5,7 @@ import { cn } from "@/shared/lib/utils"
 import { Button } from "@/shared/ui/button"
 import { Input } from "@/shared/ui/input"
 import { Textarea } from "@/shared/ui/textarea"
+import { focusInputGroupControl } from "./input-group.logic"
 
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -70,7 +71,10 @@ function InputGroupAddon({
         if ((e.target as HTMLElement).closest("button")) {
           return
         }
-        e.currentTarget.parentElement?.querySelector("input")?.focus()
+
+        if (e.currentTarget.parentElement) {
+          focusInputGroupControl(e.currentTarget.parentElement)
+        }
       }}
       {...props}
     />
