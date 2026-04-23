@@ -13,7 +13,7 @@ import {
   WalletCards,
 } from 'lucide-react'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { useCreateIncomeEventForm } from '@/features/income/hooks/use-create-income-event-form'
 import {
@@ -139,7 +139,7 @@ export function IncomeLedgerCard({
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletionError, setDeletionError] = useState<string | null>(null)
 
-  async function handleDelete(eventId: string) {
+  const handleDelete = useCallback(async (eventId: string) => {
     if (!confirmDestructiveAction('Delete this income entry?')) {
       return
     }
@@ -166,7 +166,7 @@ export function IncomeLedgerCard({
     finally {
       setDeletingId(null)
     }
-  }
+  }, [onDeleted, deleteIncomeEvent, taxYearId])
 
   function handleCreateOpen() {
     setEditingEvent(null)
@@ -279,12 +279,12 @@ export function IncomeLedgerCard({
       },
       cell: ({ row }) => (
         <>
-          <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+          <div className="min-w-0 wrap-break-word text-slate-700 dark:text-slate-200">
             {row.original.description ?? '—'}
           </div>
           {row.original.notes !== undefined && row.original.notes.length > 0
             ? (
-                <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+                <div className="mt-1 wrap-break-word text-xs leading-5 text-slate-500 dark:text-slate-400">
                   {row.original.notes}
                 </div>
               )
@@ -327,7 +327,7 @@ export function IncomeLedgerCard({
         </div>
       ),
     },
-  ], [deletingId])
+  ], [deletingId, handleDelete])
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">

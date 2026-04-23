@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { useCreateResidencyPeriodForm } from '@/features/residency/hooks/use-create-residency-period-form'
 import {
@@ -125,7 +125,7 @@ export function ResidencyTimelineCard({
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletionError, setDeletionError] = useState<string | null>(null)
 
-  async function handleDelete(periodId: string) {
+  const handleDelete = useCallback(async (periodId: string) => {
     if (!confirmDestructiveAction('Delete this residency period?')) {
       return
     }
@@ -152,7 +152,7 @@ export function ResidencyTimelineCard({
     finally {
       setDeletingId(null)
     }
-  }
+  }, [onDeleted, deleteResidencyPeriod, taxYearId])
 
   function handleCreateOpen() {
     setEditingPeriod(null)
@@ -220,7 +220,7 @@ export function ResidencyTimelineCard({
         cellClassName: 'px-4 py-3 text-slate-600 dark:text-slate-300',
       },
       cell: ({ row }) => (
-        <div className="break-words">
+        <div className="wrap-break-word">
           {getStateSetupLabel(row.original)}
         </div>
       ),
@@ -275,7 +275,7 @@ export function ResidencyTimelineCard({
         </div>
       ),
     },
-  ], [deletingId])
+  ], [deletingId, handleDelete])
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">

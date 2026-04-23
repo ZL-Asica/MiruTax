@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { useCreateTaxPaymentForm } from '@/features/tax-payments/hooks/use-create-tax-payment-form'
 import {
@@ -77,7 +77,7 @@ export function TaxPaymentsCard({
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletionError, setDeletionError] = useState<string | null>(null)
 
-  async function handleDelete(paymentId: string) {
+  const handleDelete = useCallback(async (paymentId: string) => {
     if (!confirmDestructiveAction('Delete this tax payment entry?')) {
       return
     }
@@ -104,7 +104,7 @@ export function TaxPaymentsCard({
     finally {
       setDeletingId(null)
     }
-  }
+  }, [onDeleted, deleteTaxPayment, taxYearId])
 
   function handleCreateOpen() {
     setEditingPayment(null)
@@ -180,12 +180,12 @@ export function TaxPaymentsCard({
       },
       cell: ({ row }) => (
         <>
-          <div className="min-w-0 break-words text-slate-700 dark:text-slate-200">
+          <div className="min-w-0 wrap-break-word text-slate-700 dark:text-slate-200">
             {row.original.label ?? '—'}
           </div>
           {row.original.notes !== undefined && row.original.notes.length > 0
             ? (
-                <div className="mt-1 break-words text-xs leading-5 text-slate-500 dark:text-slate-400">
+                <div className="mt-1 wrap-break-word text-xs leading-5 text-slate-500 dark:text-slate-400">
                   {row.original.notes}
                 </div>
               )
@@ -228,7 +228,7 @@ export function TaxPaymentsCard({
         </div>
       ),
     },
-  ], [deletingId])
+  ], [deletingId, handleDelete])
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">

@@ -30,6 +30,7 @@ export function TaxYearCreateDialog({
 
   useEffect(() => {
     if (isOpen) {
+      // eslint-disable-next-line react/set-state-in-effect
       setIsMounted(true)
 
       const frame = window.requestAnimationFrame(() => {
@@ -39,6 +40,7 @@ export function TaxYearCreateDialog({
       return () => window.cancelAnimationFrame(frame)
     }
 
+    // eslint-disable-next-line react/set-state-in-effect
     setIsVisible(false)
 
     const timeout = window.setTimeout(() => {
