@@ -14,6 +14,7 @@ import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AuthedTaxYearsTaxYearIdRouteImport } from './routes/_authed/tax-years/$taxYearId'
 
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
@@ -39,17 +40,24 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthedTaxYearsTaxYearIdRoute = AuthedTaxYearsTaxYearIdRouteImport.update({
+  id: '/tax-years/$taxYearId',
+  path: '/tax-years/$taxYearId',
+  getParentRoute: () => AuthedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/dashboard': typeof AuthedDashboardRoute
+  '/tax-years/$taxYearId': typeof AuthedTaxYearsTaxYearIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/dashboard': typeof AuthedDashboardRoute
+  '/tax-years/$taxYearId': typeof AuthedTaxYearsTaxYearIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRoutesById {
@@ -58,19 +66,26 @@ export interface FileRoutesById {
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
+  '/_authed/tax-years/$taxYearId': typeof AuthedTaxYearsTaxYearIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/dashboard' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/dashboard'
+    | '/tax-years/$taxYearId'
+    | '/api/auth/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/dashboard' | '/api/auth/$'
+  to: '/' | '/login' | '/dashboard' | '/tax-years/$taxYearId' | '/api/auth/$'
   id:
     | '__root__'
     | '/'
     | '/_authed'
     | '/login'
     | '/_authed/dashboard'
+    | '/_authed/tax-years/$taxYearId'
     | '/api/auth/$'
   fileRoutesById: FileRoutesById
 }
@@ -118,15 +133,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/tax-years/$taxYearId': {
+      id: '/_authed/tax-years/$taxYearId'
+      path: '/tax-years/$taxYearId'
+      fullPath: '/tax-years/$taxYearId'
+      preLoaderRoute: typeof AuthedTaxYearsTaxYearIdRouteImport
+      parentRoute: typeof AuthedRoute
+    }
   }
 }
 
 interface AuthedRouteChildren {
   AuthedDashboardRoute: typeof AuthedDashboardRoute
+  AuthedTaxYearsTaxYearIdRoute: typeof AuthedTaxYearsTaxYearIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedDashboardRoute: AuthedDashboardRoute,
+  AuthedTaxYearsTaxYearIdRoute: AuthedTaxYearsTaxYearIdRoute,
 }
 
 const AuthedRouteWithChildren =

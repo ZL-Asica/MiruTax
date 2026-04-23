@@ -2,12 +2,10 @@ import type { TaxYearRecord } from '../types'
 import { useNavigate } from '@tanstack/react-router'
 
 import { startTransition, useState } from 'react'
-
 import { authClient } from '@/shared/lib/auth-client'
 import { DashboardHeader } from './DashboardHeader'
-import { TaxYearCreateForm } from './TaxYearCreateForm'
-
-import { TaxYearWorkspaceList } from './TaxYearWorkspaceList'
+import { TaxYearCreateDialog } from './TaxYearCreateDialog'
+import { TaxYearSelectorTable } from './TaxYearSelectorTable'
 
 interface DashboardPageProps {
   taxYears: TaxYearRecord[]
@@ -23,6 +21,7 @@ export function DashboardPage({
   const navigate = useNavigate()
   const [taxYears, setTaxYears] = useState(initialTaxYears)
   const [isSigningOut, setIsSigningOut] = useState(false)
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
 
   function handleCreated(record: TaxYearRecord) {
     startTransition(() => {
@@ -47,11 +46,17 @@ export function DashboardPage({
           userName={userName}
         />
 
-        <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
-          <TaxYearCreateForm onCreated={handleCreated} />
-          <TaxYearWorkspaceList taxYears={taxYears} />
-        </div>
+        <TaxYearSelectorTable
+          onCreate={() => setIsCreateDialogOpen(true)}
+          taxYears={taxYears}
+        />
       </div>
+
+      <TaxYearCreateDialog
+        isOpen={isCreateDialogOpen}
+        onClose={() => setIsCreateDialogOpen(false)}
+        onCreated={handleCreated}
+      />
     </main>
   )
 }

@@ -44,8 +44,18 @@ function getTrustedOrigins(baseURL: string | undefined) {
   }
 
   if (isDevelopment) {
+    const devPorts = [
+      '3000',
+      '3001',
+      '3002',
+      '3003',
+      '4173',
+      '4174',
+      '4175',
+    ]
+
     for (const host of ['localhost', '127.0.0.1']) {
-      for (const port of ['3000', '3001', '4173', '4174']) {
+      for (const port of devPorts) {
         origins.add(`http://${host}:${port}`)
       }
     }

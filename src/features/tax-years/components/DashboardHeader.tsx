@@ -60,21 +60,21 @@ export function DashboardHeader({
         </div>
 
         <CardDescription className="max-w-2xl text-base leading-7">
-          Tax years are the top-level workspace in MiruTax. Build one yearly
-          ledger first, then attach income, withholding, estimated payments,
-          credits, and residency context to it in later slices.
+          Tax years are now the dedicated workspaces in MiruTax. Choose a year
+          here, then manage personal info, residency, income, payments, credits,
+          and the rough projection inside that workspace.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-wrap gap-3">
         <Badge className="rounded-full px-3 py-1" variant="outline">
-          Track paid tax before filing
+          Open a year and work in context
         </Badge>
         <Badge className="rounded-full px-3 py-1" variant="outline">
-          Support split-year state moves
+          Keep personal info year-specific
         </Badge>
         <Badge className="rounded-full px-3 py-1" variant="outline">
-          Layer future refund projections
+          See a rough refund or due estimate
         </Badge>
       </CardContent>
     </Card>

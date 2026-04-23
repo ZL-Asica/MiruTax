@@ -1,24 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-import { getCurrentSession } from '@/features/auth/server/get-current-session.functions'
 import { DashboardPage } from '@/features/tax-years/components/DashboardPage'
 import { DashboardPageSkeleton } from '@/features/tax-years/components/DashboardPageSkeleton'
 import { listTaxYearsFn } from '@/features/tax-years/server/list-tax-years.functions'
+import { Route as AuthedRoute } from '@/routes/_authed'
 
 export const Route = createFileRoute('/_authed/dashboard')({
   loader: async () => {
-    const [session, taxYears] = await Promise.all([
-      getCurrentSession(),
-      listTaxYearsFn(),
-    ])
-
-    if (!session) {
-      throw new Error('Session required.')
-    }
-
     return {
-      session,
-      taxYears,
+      taxYears: await listTaxYearsFn(),
     }
   },
   pendingComponent: DashboardPageSkeleton,
@@ -27,7 +17,8 @@ export const Route = createFileRoute('/_authed/dashboard')({
 })
 
 function DashboardRoute() {
-  const { session, taxYears } = Route.useLoaderData()
+  const { taxYears } = Route.useLoaderData()
+  const { session } = AuthedRoute.useLoaderData()
 
   return (
     <DashboardPage

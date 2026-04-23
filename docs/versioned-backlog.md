@@ -27,27 +27,33 @@ Follow-up after merge:
 
 ## `0.1.0` MVP
 
-Status: current product version in progress
+Status: feature-complete on `feature/tax-year-workspaces-mvp`, ready for PR after review
 
 Target outcome:
 
 - one user can track a full tax year, record what they already paid, and see a
   rough projected refund or amount due with explicit assumptions
 
-Remaining features:
+Completed on active feature branches:
 
-- taxpayer profile
-  - filing status assumptions
-  - NRA, RA, PR, US citizen, and exempt-individual inputs
-  - default home and work state settings
+- workspace shell and tax-year selection
+  - table-based tax-year selector with create dialog
+  - tax-software workspace layout with persistent sidebar and top summary area
+  - section-based right panel with dialog-driven add and edit flows
+- taxpayer profile and tax identity
+  - filing status setup
+  - Green Card Test and Substantial Presence Test guided federal tax identity
+  - visa and student context
+  - FICA default handling with override support
 - residency timeline
   - federal tax status periods
   - state residency periods
   - split-year and part-year flows
+  - state-specific deduction and rate metadata for current estimates
 - income ledger
-  - salary, bonus, interest, dividends, qualified dividends
-  - short-term and long-term capital gains
-  - tax-exempt interest and other income
+  - salary, bonus, interest, dividends, qualified dividends, capital gains, and other income
+  - default no-source-state handling for investment-style entries
+  - automatic wage tax and FICA defaults with override support
 - tax-paid tracking
   - federal and state withholding events
   - estimated payments such as `1040-ES`
@@ -55,16 +61,26 @@ Remaining features:
 - credits and adjustments
   - manual credit entry, including LTLC-style inputs
   - deduction and manual override support
+  - federal, specific-state, and all-states scoping
 - projection v1
-  - rough federal liability estimate
-  - rough state liability estimate
+  - rough federal liability estimate with hard-coded filing-status deductions and brackets
+  - rough state liability estimate with per-state summaries
   - explicit unsupported-case warnings and assumption trace
-- dashboard v1
-  - totals for gross income, taxes paid, projected liability, and refund or due
-  - breakdown views that tie totals back to ledger events
+  - federal and state breakdown dialogs that tie totals back to entered records
+- workspace UX and controls
+  - shadcn date picker, select, and combobox-based field patterns
+  - shared data-table driven list views across workflow sections
+  - selective sorting, searching, and pagination on high-value tables
+  - dialog-based create and edit flows for year-owned records
 - guardrails
   - disclaimer and non-legal-advice messaging
-  - regression tests for timeline merging and projection helpers
+  - regression tests for projections, residency/state context, workspace dashboard logic, schemas, and shared table helpers
+
+Intentional exclusions for later versions:
+
+- filing and export automation remain disabled in `0.1.0`
+- the projection engine still uses hard-coded current-version rules instead of admin-managed rule tables
+- treaty-aware NRA flows and deeper state allocation logic remain deferred to `0.2.0+`
 
 ## `0.2.0` Residency And State Intelligence
 
