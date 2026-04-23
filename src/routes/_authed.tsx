@@ -15,5 +15,21 @@ export const Route = createFileRoute('/_authed')({
       })
     }
   },
+  loader: async ({ location }) => {
+    const session = await getCurrentSession()
+
+    if (!session) {
+      throw redirect({
+        to: '/login',
+        search: {
+          redirect: location.pathname,
+        },
+      })
+    }
+
+    return {
+      session,
+    }
+  },
   component: Outlet,
 })

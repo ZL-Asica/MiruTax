@@ -1,33 +1,23 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
-import { getCurrentSession } from '@/features/auth/server/get-current-session.functions'
 import { TaxYearWorkspacePage } from '@/features/tax-years/components/TaxYearWorkspacePage'
 import { TaxYearWorkspacePageSkeleton } from '@/features/tax-years/components/TaxYearWorkspacePageSkeleton'
 import { workspaceSectionIds } from '@/features/tax-years/lib/workspace-dashboard'
 import { getTaxYearWorkspaceFn } from '@/features/tax-years/server/get-tax-year-workspace.functions'
+import { Route as AuthedRoute } from '@/routes/_authed'
 
 export const Route = createFileRoute('/_authed/tax-years/$taxYearId')({
   validateSearch: z.object({
     section: z.enum(workspaceSectionIds).optional(),
   }),
   loader: async ({ params }) => {
-    const [session, workspace] = await Promise.all([
-      getCurrentSession(),
-      getTaxYearWorkspaceFn({
+    return {
+      workspace: await getTaxYearWorkspaceFn({
         data: {
           taxYearId: params.taxYearId,
         },
       }),
-    ])
-
-    if (!session) {
-      throw new Error('Session required.')
-    }
-
-    return {
-      session,
-      workspace,
     }
   },
   pendingComponent: TaxYearWorkspacePageSkeleton,
@@ -36,7 +26,8 @@ export const Route = createFileRoute('/_authed/tax-years/$taxYearId')({
 })
 
 function TaxYearWorkspaceRoute() {
-  const { session, workspace } = Route.useLoaderData()
+  const { workspace } = Route.useLoaderData()
+  const { session } = AuthedRoute.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
 

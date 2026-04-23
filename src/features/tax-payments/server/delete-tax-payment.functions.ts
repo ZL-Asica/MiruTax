@@ -1,8 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 
-import { getCurrentSession } from '@/features/auth/server/get-current-session.functions'
-import { assertTaxYearAccess } from '@/features/tax-years/server/tax-years.server'
+import { requireTaxYearAccess } from '@/features/tax-years/server/tax-year-access.server'
 
 import { deleteTaxPayment } from './tax-payments.server'
 
@@ -12,13 +11,7 @@ export const deleteTaxPaymentFn = createServerFn({ method: 'POST' })
     paymentId: z.string().min(1),
   }))
   .handler(async ({ data }) => {
-    const session = await getCurrentSession()
-
-    if (!session) {
-      throw new Error('Unauthorized')
-    }
-
-    await assertTaxYearAccess(session.user.id, data.taxYearId)
+    await requireTaxYearAccess(data.taxYearId)
     await deleteTaxPayment(data.taxYearId, data.paymentId)
 
     return {
