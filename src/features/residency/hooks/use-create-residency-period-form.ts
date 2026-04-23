@@ -81,26 +81,19 @@ export function useCreateResidencyPeriodForm({
         return
       }
 
-      const serverValue = {
-        ...value,
-        stateTaxTreatment: value.stateTaxTreatment === ''
-          ? undefined
-          : value.stateTaxTreatment,
-      }
-
       try {
         const saved = period
           ? await updateResidencyPeriod({
               data: {
                 taxYearId,
-                period: serverValue,
+                period: value,
                 periodId: period.id,
               },
             })
           : await createResidencyPeriod({
               data: {
                 taxYearId,
-                period: serverValue,
+                period: value,
               },
             })
 

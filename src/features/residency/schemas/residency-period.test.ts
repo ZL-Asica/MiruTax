@@ -67,4 +67,44 @@ describe('createResidencyPeriodSchema', () => {
 
     expect(result.success).toBe(false)
   })
+
+  it('allows blank state tax treatment on federal rows', () => {
+    const result = createResidencyPeriodSchema.safeParse({
+      jurisdiction: 'federal',
+      status: 'ra',
+      stateCode: '',
+      sourceStateCode: '',
+      startDate: '2025-01-01',
+      endDate: '2025-12-31',
+      stateTaxTreatment: '',
+      stateStandardDeduction: '',
+      stateFlatRate: '',
+      stateCapitalGainsRate: '',
+      notes: '',
+    })
+
+    expect(result.success).toBe(true)
+
+    if (result.success) {
+      expect(result.data.stateTaxTreatment).toBeUndefined()
+    }
+  })
+
+  it('rejects invalid non-empty source states', () => {
+    const result = createResidencyPeriodSchema.safeParse({
+      jurisdiction: 'state',
+      status: 'resident',
+      stateCode: 'CA',
+      sourceStateCode: 'not-a-state',
+      startDate: '2025-01-01',
+      endDate: '2025-12-31',
+      stateTaxTreatment: 'no-income-tax',
+      stateStandardDeduction: '',
+      stateFlatRate: '',
+      stateCapitalGainsRate: '',
+      notes: '',
+    })
+
+    expect(result.success).toBe(false)
+  })
 })

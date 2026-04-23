@@ -60,7 +60,9 @@ export const createResidencyPeriodSchema = z.object({
   sourceStateCode: z.string().trim(),
   startDate: dateFieldSchema,
   endDate: dateFieldSchema,
-  stateTaxTreatment: z.enum(stateTaxTreatmentValues).optional(),
+  stateTaxTreatment: z
+    .union([z.enum(stateTaxTreatmentValues), z.literal('')])
+    .transform(value => (value === '' ? undefined : value)),
   stateStandardDeduction: optionalAmountFieldSchema,
   stateFlatRate: optionalPercentFieldSchema,
   stateCapitalGainsRate: optionalPercentFieldSchema,
