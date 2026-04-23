@@ -5,6 +5,11 @@ import { eq } from 'drizzle-orm'
 
 import { db } from '@/shared/db'
 import { taxYearProfile } from '@/shared/db/schema'
+import {
+  buildSavedTaxProfileRecord,
+  buildTaxProfilePersistenceRecord,
+  resolveTaxProfileTimestamps,
+} from './tax-profile.persistence'
 
 export async function getTaxProfile(taxYearId: string) {
   const existing = await db
@@ -49,21 +54,16 @@ export async function saveTaxProfile(
   input: TaxProfileInput,
 ): Promise<TaxProfileRecord> {
   const now = new Date()
-
-  const record = {
+  const existing = await getTaxProfile(taxYearId)
+  const timestamps = resolveTaxProfileTimestamps({
+    existingCreatedAt: existing?.createdAt,
+    now,
+  })
+  const record = buildTaxProfilePersistenceRecord({
     taxYearId,
-    filingStatus: input.filingStatus ?? null,
-    citizenshipStatus: input.citizenshipStatus ?? null,
-    federalTaxResidence: input.federalTaxResidence ?? null,
-    hasGreenCard: input.hasGreenCard,
-    visaCategory: input.visaCategory ?? null,
-    isStudent: input.isStudent,
-    substantialPresenceDaysCurrentYear: input.substantialPresenceDaysCurrentYear,
-    substantialPresenceDaysPriorYear: input.substantialPresenceDaysPriorYear,
-    substantialPresenceDaysSecondPriorYear: input.substantialPresenceDaysSecondPriorYear,
-    createdAt: now,
-    updatedAt: now,
-  }
+    profile: input,
+    timestamps,
+  })
 
   await db
     .insert(taxYearProfile)
@@ -84,9 +84,8 @@ export async function saveTaxProfile(
       },
     })
 
-  return {
-    ...input,
-    createdAt: now,
-    updatedAt: now,
-  }
+  return buildSavedTaxProfileRecord({
+    profile: input,
+    timestamps,
+  })
 }
