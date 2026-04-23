@@ -9,7 +9,6 @@ import {
   LoaderCircle,
   PencilLine,
   Plus,
-  Trash2,
   WalletCards,
 } from 'lucide-react'
 
@@ -25,7 +24,8 @@ import {
   resolveIncomeEntrySourceStateOnTypeChange,
 } from '@/features/income/schemas/income-event'
 import { deleteIncomeEventFn } from '@/features/income/server/delete-income-event.functions'
-import { confirmDestructiveAction } from '@/shared/lib/confirm'
+import { TaxYearRecordActions } from '@/features/tax-years/components/TaxYearRecordActions'
+import { useDeleteTaxYearRecord } from '@/features/tax-years/hooks/use-delete-tax-year-record'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
 import { usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
@@ -136,47 +136,31 @@ export function IncomeLedgerCard({
     },
   })
   const deleteIncomeEvent = useServerFn(deleteIncomeEventFn)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [deletionError, setDeletionError] = useState<string | null>(null)
-
-  const handleDelete = useCallback(async (eventId: string) => {
-    if (!confirmDestructiveAction('Delete this income entry?')) {
-      return
-    }
-
-    setDeletionError(null)
-    setDeletingId(eventId)
-
-    try {
-      await deleteIncomeEvent({
-        data: {
-          taxYearId,
-          eventId,
-        },
-      })
-      onDeleted(eventId)
-    }
-    catch (caughtError) {
-      setDeletionError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : 'Unable to delete this income entry.',
-      )
-    }
-    finally {
-      setDeletingId(null)
-    }
-  }, [onDeleted, deleteIncomeEvent, taxYearId])
+  const {
+    deletingId,
+    deletionError,
+    handleDelete,
+  } = useDeleteTaxYearRecord({
+    taxYearId,
+    confirmMessage: 'Delete this income entry?',
+    errorMessage: 'Unable to delete this income entry.',
+    onDeleted,
+    deleteRecord: deleteIncomeEvent,
+    buildDeleteData: (currentTaxYearId, eventId) => ({
+      taxYearId: currentTaxYearId,
+      eventId,
+    }),
+  })
 
   function handleCreateOpen() {
     setEditingEvent(null)
     setIsDialogOpen(true)
   }
 
-  function handleEditOpen(event: IncomeEventRecord) {
+  const handleEditOpen = useCallback((event: IncomeEventRecord) => {
     setEditingEvent(event)
     setIsDialogOpen(true)
-  }
+  }, [])
 
   const columns = useMemo<ColumnDef<IncomeEventRecord>[]>(() => [
     {
@@ -302,32 +286,16 @@ export function IncomeLedgerCard({
         cellClassName: 'px-4 py-3 text-right whitespace-nowrap',
       },
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            aria-label={`Edit income entry from ${formatShortDate(row.original.eventDate)}`}
-            onClick={() => handleEditOpen(row.original)}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            <PencilLine />
-          </Button>
-          <Button
-            aria-label={`Delete income entry from ${formatShortDate(row.original.eventDate)}`}
-            disabled={deletingId === row.original.id}
-            onClick={() => void handleDelete(row.original.id)}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            {deletingId === row.original.id
-              ? <LoaderCircle className="animate-spin" />
-              : <Trash2 />}
-          </Button>
-        </div>
+        <TaxYearRecordActions
+          deleteLabel={`Delete income entry from ${formatShortDate(row.original.eventDate)}`}
+          editLabel={`Edit income entry from ${formatShortDate(row.original.eventDate)}`}
+          isDeleting={deletingId === row.original.id}
+          onDelete={() => void handleDelete(row.original.id)}
+          onEdit={() => handleEditOpen(row.original)}
+        />
       ),
     },
-  ], [deletingId, handleDelete])
+  ], [deletingId, handleDelete, handleEditOpen])
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">

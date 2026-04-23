@@ -7,7 +7,6 @@ import {
   MapPinned,
   PencilLine,
   Plus,
-  Trash2,
 } from 'lucide-react'
 
 import { useCallback, useMemo, useState } from 'react'
@@ -19,7 +18,8 @@ import {
   stateTaxTreatmentOptions,
 } from '@/features/residency/schemas/residency-period'
 import { deleteResidencyPeriodFn } from '@/features/residency/server/delete-residency-period.functions'
-import { confirmDestructiveAction } from '@/shared/lib/confirm'
+import { TaxYearRecordActions } from '@/features/tax-years/components/TaxYearRecordActions'
+import { useDeleteTaxYearRecord } from '@/features/tax-years/hooks/use-delete-tax-year-record'
 import { formatCurrencyFromCents, formatShortDate } from '@/shared/lib/formatters'
 import { getStateLabel, usStateComboboxOptions } from '@/shared/lib/us-state-options'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
@@ -122,47 +122,31 @@ export function ResidencyTimelineCard({
     },
   })
   const deleteResidencyPeriod = useServerFn(deleteResidencyPeriodFn)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [deletionError, setDeletionError] = useState<string | null>(null)
-
-  const handleDelete = useCallback(async (periodId: string) => {
-    if (!confirmDestructiveAction('Delete this residency period?')) {
-      return
-    }
-
-    setDeletionError(null)
-    setDeletingId(periodId)
-
-    try {
-      await deleteResidencyPeriod({
-        data: {
-          taxYearId,
-          periodId,
-        },
-      })
-      onDeleted(periodId)
-    }
-    catch (caughtError) {
-      setDeletionError(
-        caughtError instanceof Error
-          ? caughtError.message
-          : 'Unable to delete this residency period.',
-      )
-    }
-    finally {
-      setDeletingId(null)
-    }
-  }, [onDeleted, deleteResidencyPeriod, taxYearId])
+  const {
+    deletingId,
+    deletionError,
+    handleDelete,
+  } = useDeleteTaxYearRecord({
+    taxYearId,
+    confirmMessage: 'Delete this residency period?',
+    errorMessage: 'Unable to delete this residency period.',
+    onDeleted,
+    deleteRecord: deleteResidencyPeriod,
+    buildDeleteData: (currentTaxYearId, periodId) => ({
+      taxYearId: currentTaxYearId,
+      periodId,
+    }),
+  })
 
   function handleCreateOpen() {
     setEditingPeriod(null)
     setIsDialogOpen(true)
   }
 
-  function handleEditOpen(period: ResidencyPeriodRecord) {
+  const handleEditOpen = useCallback((period: ResidencyPeriodRecord) => {
     setEditingPeriod(period)
     setIsDialogOpen(true)
-  }
+  }, [])
 
   const columns = useMemo<ColumnDef<ResidencyPeriodRecord>[]>(() => [
     {
@@ -250,32 +234,16 @@ export function ResidencyTimelineCard({
         cellClassName: 'px-4 py-3 text-right whitespace-nowrap',
       },
       cell: ({ row }) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            aria-label={`Edit residency period starting ${formatShortDate(row.original.startDate)}`}
-            onClick={() => handleEditOpen(row.original)}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            <PencilLine />
-          </Button>
-          <Button
-            aria-label={`Delete residency period starting ${formatShortDate(row.original.startDate)}`}
-            disabled={deletingId === row.original.id}
-            onClick={() => void handleDelete(row.original.id)}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            {deletingId === row.original.id
-              ? <LoaderCircle className="animate-spin" />
-              : <Trash2 />}
-          </Button>
-        </div>
+        <TaxYearRecordActions
+          deleteLabel={`Delete residency period starting ${formatShortDate(row.original.startDate)}`}
+          editLabel={`Edit residency period starting ${formatShortDate(row.original.startDate)}`}
+          isDeleting={deletingId === row.original.id}
+          onDelete={() => void handleDelete(row.original.id)}
+          onEdit={() => handleEditOpen(row.original)}
+        />
       ),
     },
-  ], [deletingId, handleDelete])
+  ], [deletingId, handleDelete, handleEditOpen])
 
   return (
     <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
