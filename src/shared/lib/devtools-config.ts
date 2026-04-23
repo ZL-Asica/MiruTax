@@ -32,18 +32,18 @@ export function isUnsafeTypingHotkey(openHotkey: unknown) {
     return false
   }
 
-  if (keys.some((key) => SAFE_MODIFIER_KEYS.has(key))) {
+  if (keys.some(key => SAFE_MODIFIER_KEYS.has(key))) {
     return false
   }
 
-  const nonShiftKeys = keys.filter((key) => key !== 'Shift')
+  const nonShiftKeys = keys.filter(key => key !== 'Shift')
   return nonShiftKeys.length === 1 && TYPABLE_LETTER_PATTERN.test(nonShiftKeys[0])
 }
 
 export function normalizeStoredDevtoolsSettings(storage: StorageLike) {
   const settingsJson = storage.getItem(DEVTOOLS_SETTINGS_STORAGE_KEY)
 
-  if (!settingsJson) {
+  if (settingsJson == null || settingsJson.length === 0) {
     return false
   }
 
@@ -63,7 +63,8 @@ export function normalizeStoredDevtoolsSettings(storage: StorageLike) {
     )
 
     return true
-  } catch {
+  }
+  catch {
     return false
   }
 }

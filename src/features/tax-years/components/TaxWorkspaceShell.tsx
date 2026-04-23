@@ -38,9 +38,9 @@ const sectionStatusClassNames = {
 } as const
 
 const amountToneClassNames = {
-  'positive': 'text-emerald-700 dark:text-emerald-300',
-  'negative': 'text-rose-700 dark:text-rose-300',
-  'neutral': 'text-slate-950 dark:text-slate-50',
+  positive: 'text-emerald-700 dark:text-emerald-300',
+  negative: 'text-rose-700 dark:text-rose-300',
+  neutral: 'text-slate-950 dark:text-slate-50',
 } as const
 
 export function TaxWorkspaceShell({
@@ -77,7 +77,7 @@ export function TaxWorkspaceShell({
             aria-label="Tax workspace sections"
             className="flex gap-2 overflow-x-auto border-b border-slate-200 p-3 xl:flex-col xl:overflow-visible dark:border-slate-800"
           >
-            {sections.map(section => {
+            {sections.map((section) => {
               const isActive = section.id === activeSection
 
               return (

@@ -49,7 +49,7 @@ function TaxYearWorkspaceRoute() {
       initialTaxAdjustments={workspace.taxAdjustments}
       initialTaxPayments={workspace.taxPayments}
       taxYear={workspace.taxYear}
-      onSectionChange={section => {
+      onSectionChange={(section) => {
         void navigate({
           search: current => ({
             ...current,
